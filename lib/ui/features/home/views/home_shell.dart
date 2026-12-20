@@ -487,7 +487,7 @@ class _SlidingTabStack extends StatelessWidget {
   }
 }
 
-class _SlidingTabItem extends StatelessWidget {
+class _SlidingTabItem extends StatefulWidget {
   const _SlidingTabItem({
     required this.active,
     required this.offset,
@@ -501,16 +501,54 @@ class _SlidingTabItem extends StatelessWidget {
   final Widget child;
 
   @override
+  State<_SlidingTabItem> createState() => _SlidingTabItemState();
+}
+
+class _SlidingTabItemState extends State<_SlidingTabItem> {
+  late bool _offstage;
+
+  @override
+  void initState() {
+    super.initState();
+    _offstage = !widget.active;
+  }
+
+  @override
+  void didUpdateWidget(covariant _SlidingTabItem oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.active && _offstage) {
+      _offstage = false;
+    } else if (!widget.active && widget.duration == Duration.zero) {
+      _offstage = true;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return IgnorePointer(
-      ignoring: !active,
-      child: TickerMode(
-        enabled: active,
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final bg = isDark ? Colors.black : theme.scaffoldBackgroundColor;
+
+    return Offstage(
+      offstage: _offstage,
+      child: IgnorePointer(
+        ignoring: !widget.active,
         child: AnimatedSlide(
-          offset: offset,
-          duration: duration,
+          offset: widget.offset,
+          duration: widget.duration,
           curve: Curves.easeOutCubic,
-          child: child,
+          onEnd: () {
+            if (!widget.active && mounted && !_offstage) {
+              setState(() => _offstage = true);
+            }
+          },
+          child: ColoredBox(
+            color: bg,
+            child: TickerMode(
+              enabled: widget.active,
+              child: widget.child,
+            ),
+          ),
         ),
       ),
     );
