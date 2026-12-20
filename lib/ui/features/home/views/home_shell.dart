@@ -66,6 +66,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   Timer? _presenceTimer;
   ActivityNotification? _activeBanner;
   int _selectedIndex = 0;
+  int _previousIndex = 0;
   int _unreadChatsCount = 0;
   bool _isExitDialogOpen = false;
 
@@ -236,7 +237,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
 
   void _selectTab(int index) {
     if (index == _selectedIndex) return;
-    setState(() => _selectedIndex = index);
+    setState(() {
+      _previousIndex = _selectedIndex;
+      _selectedIndex = index;
+    });
   }
 
   Future<void> _openAccountSwitcher() async {
@@ -388,8 +392,13 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         body: FrostedBackdrop(
           child: Stack(
             children: [
-              IndexedStack(
+              _SlidingTabStack(
                 index: _selectedIndex,
+                previousIndex: _previousIndex,
+                duration: frostedMotionDuration(
+                  context,
+                  const Duration(milliseconds: 240),
+                ),
                 children: pages,
               ),
               Positioned(
@@ -430,6 +439,78 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                 ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SlidingTabStack extends StatelessWidget {
+  const _SlidingTabStack({
+    required this.index,
+    required this.previousIndex,
+    required this.duration,
+    required this.children,
+  });
+
+  final int index;
+  final int previousIndex;
+  final Duration duration;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final movingForward = index >= previousIndex;
+    return ClipRect(
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          for (var i = 0; i < children.length; i++)
+            _SlidingTabItem(
+              active: i == index,
+              offset: i == index
+                  ? Offset.zero
+                  : Offset(
+                      i < index
+                          ? -1.0
+                          : (i == previousIndex && !movingForward
+                              ? 1.0
+                              : (i > index ? 1.0 : -1.0)),
+                      0,
+                    ),
+              duration: duration,
+              child: children[i],
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SlidingTabItem extends StatelessWidget {
+  const _SlidingTabItem({
+    required this.active,
+    required this.offset,
+    required this.duration,
+    required this.child,
+  });
+
+  final bool active;
+  final Offset offset;
+  final Duration duration;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      ignoring: !active,
+      child: TickerMode(
+        enabled: active,
+        child: AnimatedSlide(
+          offset: offset,
+          duration: duration,
+          curve: Curves.easeOutCubic,
+          child: child,
         ),
       ),
     );
