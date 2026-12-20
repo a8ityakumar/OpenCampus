@@ -436,10 +436,6 @@ class _AuthorProfilePageState extends State<AuthorProfilePage> {
                                       ? () => _openEditProfile(profile)
                                       : null)
                                   : _handleToggleFollow,
-                              onMessageTap: !isOwnProfile &&
-                                      widget.chatRepository != null
-                                  ? () => _openDirectMessage(profile)
-                                  : null,
                             ),
                             if (authorPosts.isEmpty)
                               Padding(

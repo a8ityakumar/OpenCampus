@@ -37,7 +37,6 @@ class ProfileBannerHeader extends StatelessWidget {
     this.onBannerTap,
     this.onAvatarTap,
     this.onPrimaryAction,
-    this.onMessageTap,
     this.onTapFollowers,
     this.onTapFollowing,
   });
@@ -74,9 +73,6 @@ class ProfileBannerHeader extends StatelessWidget {
 
   /// Called when tapping `Edit` (own profile) or `Follow`/`Following` (other profile).
   final VoidCallback? onPrimaryAction;
-
-  /// Called when tapping `Message` on another member's profile.
-  final VoidCallback? onMessageTap;
 
   /// Called when the owner taps the Followers count.
   final VoidCallback? onTapFollowers;
@@ -517,50 +513,6 @@ class ProfileBannerHeader extends StatelessWidget {
                               label: const Text('Follow'),
                             ),
                     ),
-                    if (onMessageTap != null) ...[
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Semantics(
-                          button: true,
-                          excludeSemantics: true,
-                          label: 'Message',
-                          child: FrostedGlassSurface(
-                            borderRadius: 999,
-                            blurSigma: 14,
-                            tintColor: isDark
-                                ? const Color(0xFF1B1C22)
-                                : Colors.white,
-                            showShadow: false,
-                            onTap: onMessageTap,
-                            child: SizedBox(
-                              height: 48,
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(
-                                    Icons.chat_bubble_outline_rounded,
-                                    size: 17,
-                                    color: isDark
-                                        ? Colors.white
-                                        : scheme.onSurface,
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    'Message',
-                                    style: theme.textTheme.labelLarge?.copyWith(
-                                      fontWeight: FontWeight.w700,
-                                      color: isDark
-                                          ? Colors.white
-                                          : scheme.onSurface,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
                   ],
                 ],
               ),

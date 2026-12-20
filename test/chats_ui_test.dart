@@ -487,9 +487,8 @@ void main() {
     await auth.dispose();
   });
 
-  testWidgets('ProfileBannerHeader shows Message button only on other profiles',
+  testWidgets('ProfileBannerHeader keeps Follow button full-width without inline Message',
       (WidgetTester tester) async {
-    var tapped = false;
     const peer = AppProfile(
       id: 'u2',
       displayName: 'Riya Sharma',
@@ -506,8 +505,8 @@ void main() {
               followerCount: 12,
               followingCount: 5,
               isOwnProfile: false,
+              isFollowing: true,
               onPrimaryAction: () {},
-              onMessageTap: () => tapped = true,
             ),
           ),
         ),
@@ -515,29 +514,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Message'), findsOneWidget);
-    await tester.tap(find.text('Message'));
-    expect(tapped, isTrue);
-
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: AppTheme.dark(),
-        home: Scaffold(
-          body: SingleChildScrollView(
-            child: ProfileBannerHeader(
-              profile: peer,
-              followerCount: 12,
-              followingCount: 5,
-              isOwnProfile: true,
-              onPrimaryAction: () {},
-              onMessageTap: () {},
-            ),
-          ),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
+    expect(find.text('Following'), findsNWidgets(2)); // button + stat label
     expect(find.text('Message'), findsNothing);
   });
 }
