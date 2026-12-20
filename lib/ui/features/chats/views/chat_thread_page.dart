@@ -474,6 +474,25 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
                                 itemBuilder: (context, index) {
                                   final msg = _messages[index];
                                   final mine = msg.isMine(_myId);
+                                  final prev =
+                                      index > 0 ? _messages[index - 1] : null;
+                                  final next = index + 1 < _messages.length
+                                      ? _messages[index + 1]
+                                      : null;
+                                  final groupedWithPrev = prev != null &&
+                                      prev.senderId == msg.senderId &&
+                                      msg.createdAt
+                                              .difference(prev.createdAt)
+                                              .inMinutes
+                                              .abs() <=
+                                          5;
+                                  final groupedWithNext = next != null &&
+                                      next.senderId == msg.senderId &&
+                                      next.createdAt
+                                              .difference(msg.createdAt)
+                                              .inMinutes
+                                              .abs() <=
+                                          5;
                                   final seenLabel = (index == lastMineIndex &&
                                           msg.readAt != null)
                                       ? DirectMessage.formatSeenLabel(
@@ -484,6 +503,9 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
                                     message: msg,
                                     isMine: mine,
                                     isDark: isDark,
+                                    showTimeAbove: !groupedWithPrev,
+                                    groupedWithPrev: groupedWithPrev,
+                                    groupedWithNext: groupedWithNext,
                                     seenLabel: seenLabel,
                                     onLongPress: mine
                                         ? () => _confirmDeleteMessage(msg)
@@ -567,6 +589,9 @@ class _MessageBubble extends StatelessWidget {
     required this.message,
     required this.isMine,
     required this.isDark,
+    this.showTimeAbove = true,
+    this.groupedWithPrev = false,
+    this.groupedWithNext = false,
     this.seenLabel,
     this.onLongPress,
   });
@@ -574,6 +599,9 @@ class _MessageBubble extends StatelessWidget {
   final DirectMessage message;
   final bool isMine;
   final bool isDark;
+  final bool showTimeAbove;
+  final bool groupedWithPrev;
+  final bool groupedWithNext;
   final String? seenLabel;
   final VoidCallback? onLongPress;
 
@@ -589,10 +617,20 @@ class _MessageBubble extends StatelessWidget {
         : scheme.onSurface;
     final timeStr = DateFormat('h:mm a').format(message.createdAt).toLowerCase();
 
+    final radius = BorderRadius.only(
+      topLeft: Radius.circular(!isMine && groupedWithPrev ? 6 : 18),
+      topRight: Radius.circular(isMine && groupedWithPrev ? 6 : 18),
+      bottomLeft: Radius.circular(!isMine && groupedWithNext ? 6 : (isMine ? 18 : 4)),
+      bottomRight: Radius.circular(isMine && groupedWithNext ? 6 : (isMine ? 4 : 18)),
+    );
+
     return Align(
       alignment: isMine ? Alignment.centerRight : Alignment.centerLeft,
       child: Padding(
-        padding: const EdgeInsets.only(bottom: 10),
+        padding: EdgeInsets.only(
+          top: groupedWithPrev ? 2 : 8,
+          bottom: groupedWithNext ? 0 : 4,
+        ),
         child: ConstrainedBox(
           constraints: BoxConstraints(
             maxWidth: MediaQuery.sizeOf(context).width * 0.76,
@@ -601,6 +639,17 @@ class _MessageBubble extends StatelessWidget {
             crossAxisAlignment:
                 isMine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
             children: [
+              if (showTimeAbove)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 0, 4, 4),
+                  child: Text(
+                    timeStr,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                      fontSize: 10.5,
+                    ),
+                  ),
+                ),
               GestureDetector(
                 onLongPress: onLongPress,
                 child: Container(
@@ -610,12 +659,7 @@ class _MessageBubble extends StatelessWidget {
                   ),
                   decoration: BoxDecoration(
                     color: bubbleColor,
-                    borderRadius: BorderRadius.only(
-                      topLeft: const Radius.circular(18),
-                      topRight: const Radius.circular(18),
-                      bottomLeft: Radius.circular(isMine ? 18 : 4),
-                      bottomRight: Radius.circular(isMine ? 4 : 18),
-                    ),
+                    borderRadius: radius,
                   ),
                   child: Text(
                     message.body,
@@ -626,21 +670,20 @@ class _MessageBubble extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(height: 3),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: Text(
-                  seenLabel != null ? '$timeStr · $seenLabel' : timeStr,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: seenLabel != null
-                        ? scheme.secondary
-                        : scheme.onSurfaceVariant,
-                    fontWeight:
-                        seenLabel != null ? FontWeight.w600 : FontWeight.w400,
-                    fontSize: 10.5,
+              if (seenLabel != null) ...[
+                const SizedBox(height: 3),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Text(
+                    seenLabel!,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: scheme.secondary,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 10.5,
+                    ),
                   ),
                 ),
-              ),
+              ],
             ],
           ),
         ),

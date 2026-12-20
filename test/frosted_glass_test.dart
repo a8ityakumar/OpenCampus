@@ -41,7 +41,10 @@ class _FakeFeedRepository extends Fake implements FeedRepository {
   }
 
   @override
-  Future<List<ActivityNotification>> getNotifications() async {
+  Future<List<ActivityNotification>> getNotifications({
+    int offset = 0,
+    int limit = FeedRepository.notificationsPageSize,
+  }) async {
     return const <ActivityNotification>[];
   }
 

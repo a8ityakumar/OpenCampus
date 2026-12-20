@@ -998,14 +998,15 @@ class SupabaseService {
   /// Fetches rows from `public.notifications` for [userId] ordered newest-first.
   Future<List<Map<String, dynamic>>> fetchNotifications(
     String userId, {
-    int limit = 40,
+    int offset = 0,
+    int limit = 10,
   }) async {
     final rows = await _client
         .from('notifications')
         .select('id, user_id, actor_id, type, post_id, comment_id, is_read, created_at')
         .eq('user_id', userId)
         .order('created_at', ascending: false)
-        .limit(limit);
+        .range(offset, offset + limit - 1);
     return List<Map<String, dynamic>>.from(rows);
   }
 

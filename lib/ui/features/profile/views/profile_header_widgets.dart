@@ -325,17 +325,6 @@ class ProfileBannerHeader extends StatelessWidget {
                           ],
                         ),
                       ],
-                      if (profile.campusTag.trim().isNotEmpty) ...[
-                        const SizedBox(height: 8),
-                        Text(
-                          profile.campusTag.trim(),
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w600,
-                            color: scheme.onSurface,
-                          ),
-                        ),
-                      ],
                     ],
                   ),
                 ),
@@ -350,210 +339,232 @@ class ProfileBannerHeader extends StatelessWidget {
                   ),
                 ),
               ],
-              if (profile.websiteUrl.trim().isNotEmpty) ...[
-                const SizedBox(height: 6),
-                SizedBox(
-                  height: 24,
-                  child: OverflowBox(
-                    alignment: Alignment.centerLeft,
-                    minHeight: 48,
-                    maxHeight: 48,
-                    child: Semantics(
-                      link: true,
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(10),
-                        onTap: () =>
-                            _openProfileWebsite(context, profile.websiteUrl),
-                        child: SizedBox(
-                          height: 48,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.link_rounded,
-                                size: 15,
-                                color: scheme.secondary,
-                              ),
-                              const SizedBox(width: 5),
-                              Flexible(
-                                child: Text(
+              if (profile.campusTag.trim().isNotEmpty ||
+                  profile.websiteUrl.trim().isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 14,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    if (profile.campusTag.trim().isNotEmpty)
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.location_on_outlined,
+                            size: 15,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            profile.campusTag.trim(),
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      ),
+                    if (profile.websiteUrl.trim().isNotEmpty)
+                      Semantics(
+                        link: true,
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(8),
+                          onTap: () =>
+                              _openProfileWebsite(context, profile.websiteUrl),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 2),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.link_rounded,
+                                  size: 15,
+                                  color: scheme.secondary,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
                                   profile.websiteUrl.trim(),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: theme.textTheme.bodySmall?.copyWith(
                                     color: scheme.secondary,
-                                    fontWeight: FontWeight.w700,
+                                    fontWeight: FontWeight.w600,
                                   ),
                                 ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 13),
-              ] else
-                const SizedBox(height: 16),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Expanded(
-                    child: isOwnProfile
-                        ? Semantics(
-                            button: true,
-                            excludeSemantics: true,
-                            label: 'Edit',
-                            child: FrostedGlassSurface(
-                              borderRadius: 999,
-                              blurSigma: 14,
-                              tintColor: isDark
-                                  ? const Color(0xFF1B1C22)
-                                  : Colors.white,
-                              showShadow: false,
-                              onTap: onPrimaryAction,
-                              child: SizedBox(
-                                height: 48,
-                                child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Icon(
-                                      Icons.edit_outlined,
-                                      size: 17,
-                                      color: isDark
-                                          ? Colors.white
-                                          : scheme.onSurface,
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      'Edit',
-                                      style:
-                                          theme.textTheme.labelLarge?.copyWith(
-                                        fontWeight: FontWeight.w700,
-                                        color: isDark
-                                            ? Colors.white
-                                            : scheme.onSurface,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
+                              ],
                             ),
-                          )
-                        : isFollowing
-                            ? Semantics(
-                                button: true,
-                                excludeSemantics: true,
-                                label: 'Following',
-                                child: FrostedGlassSurface(
-                                  borderRadius: 999,
-                                  blurSigma: 14,
-                                  tintColor: isDark
-                                      ? const Color(0xFF1B1C22)
-                                      : Colors.white,
-                                  showShadow: false,
-                                  onTap: followBusy ? null : onPrimaryAction,
-                                  child: SizedBox(
-                                    height: 48,
-                                    child: Row(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.center,
-                                      children: [
-                                        Icon(
-                                          Icons.check_rounded,
-                                          size: 18,
-                                          color: scheme.onSurface,
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Text(
-                                          'Following',
-                                          style: theme.textTheme.labelLarge
-                                              ?.copyWith(
-                                            fontWeight: FontWeight.w700,
-                                            color: scheme.onSurface,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              )
-                            : FilledButton.icon(
-                                onPressed: followBusy ? null : onPrimaryAction,
-                                style: FilledButton.styleFrom(
-                                  minimumSize: const Size(48, 48),
-                                  shape: const StadiumBorder(),
-                                  textStyle:
-                                      theme.textTheme.labelLarge?.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                icon: const Icon(
-                                  Icons.person_add_outlined,
-                                  size: 18,
-                                ),
-                                label: const Text('Follow'),
-                              ),
-                  ),
-                  if (!isOwnProfile && onMessageTap != null) ...[
-                    const SizedBox(width: 8),
-                    Semantics(
-                      button: true,
-                      excludeSemantics: true,
-                      label: 'Message',
-                      child: FrostedGlassSurface(
-                        borderRadius: 999,
-                        blurSigma: 14,
-                        tintColor: isDark
-                            ? const Color(0xFF1B1C22)
-                            : Colors.white,
-                        showShadow: false,
-                        onTap: onMessageTap,
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
-                        child: SizedBox(
-                          height: 48,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.chat_bubble_outline_rounded,
-                                size: 17,
-                                color: isDark
-                                    ? Colors.white
-                                    : scheme.onSurface,
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                'Message',
-                                style: theme.textTheme.labelLarge?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                  color: isDark
-                                      ? Colors.white
-                                      : scheme.onSurface,
-                                ),
-                              ),
-                            ],
                           ),
                         ),
                       ),
-                    ),
                   ],
-                  const SizedBox(width: 16),
-                  _CompactFollowStat(
-                    value: CountFormatter.compact(followerCount),
-                    label: followerCount == 1 ? 'Follower' : 'Followers',
-                    onTap: onTapFollowers,
-                  ),
-                  const SizedBox(width: 20),
-                  _CompactFollowStat(
+                ),
+              ],
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  _InlineStatText(
                     value: CountFormatter.compact(followingCount),
                     label: 'Following',
                     onTap: onTapFollowing,
                   ),
+                  const SizedBox(width: 16),
+                  _InlineStatText(
+                    value: CountFormatter.compact(followerCount),
+                    label: followerCount == 1 ? 'Follower' : 'Followers',
+                    onTap: onTapFollowers,
+                  ),
                 ],
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  if (isOwnProfile) ...[
+                    Expanded(
+                      child: Semantics(
+                        button: true,
+                        excludeSemantics: true,
+                        label: 'Edit',
+                        child: FrostedGlassSurface(
+                          borderRadius: 999,
+                          blurSigma: 14,
+                          tintColor: isDark
+                              ? const Color(0xFF1B1C22)
+                              : Colors.white,
+                          showShadow: false,
+                          onTap: onPrimaryAction,
+                          child: SizedBox(
+                            height: 48,
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  Icons.edit_outlined,
+                                  size: 17,
+                                  color: isDark
+                                      ? Colors.white
+                                      : scheme.onSurface,
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  'Edit profile',
+                                  style: theme.textTheme.labelLarge?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                    color: isDark
+                                        ? Colors.white
+                                        : scheme.onSurface,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ] else ...[
+                    Expanded(
+                      child: isFollowing
+                          ? Semantics(
+                              button: true,
+                              excludeSemantics: true,
+                              label: 'Following',
+                              child: FrostedGlassSurface(
+                                borderRadius: 999,
+                                blurSigma: 14,
+                                tintColor: isDark
+                                    ? const Color(0xFF1B1C22)
+                                    : Colors.white,
+                                showShadow: false,
+                                onTap: followBusy ? null : onPrimaryAction,
+                                child: SizedBox(
+                                  height: 48,
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Icon(
+                                        Icons.check_rounded,
+                                        size: 18,
+                                        color: scheme.onSurface,
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        'Following',
+                                        style: theme.textTheme.labelLarge
+                                            ?.copyWith(
+                                          fontWeight: FontWeight.w700,
+                                          color: scheme.onSurface,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            )
+                          : FilledButton.icon(
+                              onPressed: followBusy ? null : onPrimaryAction,
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size(48, 48),
+                                shape: const StadiumBorder(),
+                                textStyle: theme.textTheme.labelLarge?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              icon: const Icon(
+                                Icons.person_add_outlined,
+                                size: 18,
+                              ),
+                              label: const Text('Follow'),
+                            ),
+                    ),
+                    if (onMessageTap != null) ...[
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Semantics(
+                          button: true,
+                          excludeSemantics: true,
+                          label: 'Message',
+                          child: FrostedGlassSurface(
+                            borderRadius: 999,
+                            blurSigma: 14,
+                            tintColor: isDark
+                                ? const Color(0xFF1B1C22)
+                                : Colors.white,
+                            showShadow: false,
+                            onTap: onMessageTap,
+                            child: SizedBox(
+                              height: 48,
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(
+                                    Icons.chat_bubble_outline_rounded,
+                                    size: 17,
+                                    color: isDark
+                                        ? Colors.white
+                                        : scheme.onSurface,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    'Message',
+                                    style: theme.textTheme.labelLarge?.copyWith(
+                                      fontWeight: FontWeight.w700,
+                                      color: isDark
+                                          ? Colors.white
+                                          : scheme.onSurface,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ],
+              ),
+              const SizedBox(height: 16),
               Divider(
                 height: 1,
                 thickness: 1,
@@ -590,6 +601,52 @@ class _BannerFallbackSurface extends StatelessWidget {
                 : Colors.black.withValues(alpha: 0.07),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _InlineStatText extends StatelessWidget {
+  const _InlineStatText({
+    required this.value,
+    required this.label,
+    this.onTap,
+  });
+
+  final String value;
+  final String label;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final content = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          value,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            fontWeight: FontWeight.w800,
+            color: scheme.onSurface,
+          ),
+        ),
+        const SizedBox(width: 4),
+        Text(
+          label,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: scheme.onSurfaceVariant,
+          ),
+        ),
+      ],
+    );
+    if (onTap == null) return content;
+    return InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: Center(widthFactor: 1, child: content),
       ),
     );
   }

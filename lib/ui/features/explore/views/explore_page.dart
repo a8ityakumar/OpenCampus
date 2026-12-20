@@ -182,7 +182,7 @@ class _ExplorePageState extends State<ExplorePage> {
           .toLowerCase()
           .compareTo(b.primaryLabel.toLowerCase());
     });
-    return items;
+    return query.isEmpty ? items.take(10).toList(growable: false) : items;
   }
 
   List<Post> _matchingPosts({String? collegeFilter}) {
@@ -206,6 +206,12 @@ class _ExplorePageState extends State<ExplorePage> {
       ].join(' ').toLowerCase();
       return haystack.contains(query);
     }).toList(growable: false);
+  }
+
+  List<Post> _latestPosts({String? collegeFilter}) {
+    final matches = _matchingPosts(collegeFilter: collegeFilter);
+    final query = widget.viewModel.searchQuery.trim();
+    return query.isEmpty ? matches.take(10).toList(growable: false) : matches;
   }
 
   int _postCountForCollege(String tag) {
@@ -327,8 +333,10 @@ class _ExplorePageState extends State<ExplorePage> {
       builder: (context, _) {
         final query = widget.viewModel.searchQuery.trim();
         final accounts = _mergedAccounts();
-        final allMatchingPosts = _matchingPosts();
-        final collegeTags = widget.viewModel.availableCampusTags;
+        final allMatchingPosts = _latestPosts();
+        final collegeTags = widget.viewModel.availableCampusTags
+            .take(10)
+            .toList(growable: false);
 
         final topInset = MediaQuery.paddingOf(context).top;
         final headerHeight = topInset + 109;

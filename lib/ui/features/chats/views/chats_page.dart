@@ -644,19 +644,6 @@ class _ConversationTile extends StatelessWidget {
                         const SizedBox(width: 4),
                         RoleBadge(profile: summary.peer, compact: true),
                       ],
-                      if ((summary.peer.username ?? '').trim().isNotEmpty) ...[
-                        const SizedBox(width: 6),
-                        Flexible(
-                          child: Text(
-                            summary.peer.handleLabel,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ),
-                      ],
                     ],
                   ),
                   const SizedBox(height: 3),

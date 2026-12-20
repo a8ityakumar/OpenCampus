@@ -449,12 +449,21 @@ class FeedRepository {
 
   /// Loads notifications from `public.notifications` (falling back cleanly to
   /// legacy like/comment/follow queries only if `notifications` table is absent).
-  Future<List<ActivityNotification>> getNotifications() async {
+  static const int notificationsPageSize = 10;
+
+  Future<List<ActivityNotification>> getNotifications({
+    int offset = 0,
+    int limit = notificationsPageSize,
+  }) async {
     final user = _service.currentUser;
     if (user == null) return const <ActivityNotification>[];
 
     try {
-      final rows = await _service.fetchNotifications(user.id);
+      final rows = await _service.fetchNotifications(
+        user.id,
+        offset: offset,
+        limit: limit,
+      );
       if (rows.isEmpty) return const <ActivityNotification>[];
 
       final actorIds = rows

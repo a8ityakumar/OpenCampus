@@ -45,6 +45,8 @@ class FeedViewModel extends ChangeNotifier {
   List<Post> _allPosts = const <Post>[];
   List<ActivityNotification> _notifications = const <ActivityNotification>[];
   int _unreadNotificationCount = 0;
+  bool _hasMoreNotifications = false;
+  bool _isLoadingMoreNotifications = false;
   Set<String> _followingIds = const <String>{};
   MediaKind? _selectedFilter;
   String? _selectedCampusTag;
@@ -90,6 +92,12 @@ class FeedViewModel extends ChangeNotifier {
 
   /// Exact unread notification count (`is_read = false`) from Supabase.
   int get unreadNotificationCount => _unreadNotificationCount;
+
+  /// Whether older notifications may be loaded via [loadMoreNotifications].
+  bool get hasMoreNotifications => _hasMoreNotifications;
+
+  /// Whether the next page of notifications is currently loading.
+  bool get isLoadingMoreNotifications => _isLoadingMoreNotifications;
 
   /// Stream emitting newly arrived realtime notifications while signed in.
   Stream<ActivityNotification> get liveNotifications =>
@@ -362,7 +370,10 @@ class FeedViewModel extends ChangeNotifier {
         _allPosts = _sortPosts(firstPage);
         _hasMorePosts = firstPage.length >= FeedRepository.defaultPageSize;
         _followingIds = results[1] as Set<String>;
-        _notifications = results[2] as List<ActivityNotification>;
+        final firstNotifications = results[2] as List<ActivityNotification>;
+        _notifications = firstNotifications;
+        _hasMoreNotifications =
+            firstNotifications.length >= FeedRepository.notificationsPageSize;
         if (!_hasSeededPopupIds) {
           _popupShownIds.addAll(_notifications.map((n) => n.id));
           _hasSeededPopupIds = true;
@@ -379,6 +390,7 @@ class FeedViewModel extends ChangeNotifier {
         _followingIds = const <String>{};
         _notifications = const <ActivityNotification>[];
         _unreadNotificationCount = 0;
+        _hasMoreNotifications = false;
         _currentProfile = null;
       }
       _errorMessage = null;
@@ -500,6 +512,38 @@ class FeedViewModel extends ChangeNotifier {
 
     if (shouldShowPopup && _popupShownIds.add(id)) {
       _liveNotificationController.add(item);
+    }
+  }
+
+  /// Loads the next batch of older notifications when the user taps "Show more".
+  Future<void> loadMoreNotifications() async {
+    if (_isLoadingMoreNotifications || !_hasMoreNotifications || !isSignedIn) {
+      return;
+    }
+    _isLoadingMoreNotifications = true;
+    notifyListeners();
+    try {
+      final nextPage = await _feedRepository.getNotifications(
+        offset: _notifications.length,
+        limit: FeedRepository.notificationsPageSize,
+      );
+      if (nextPage.length < FeedRepository.notificationsPageSize) {
+        _hasMoreNotifications = false;
+      }
+      if (nextPage.isNotEmpty) {
+        final seenIds = _notifications.map((n) => n.id).toSet();
+        final fresh = nextPage
+            .where((n) => seenIds.add(n.id))
+            .toList(growable: false);
+        if (fresh.isNotEmpty) {
+          _notifications = <ActivityNotification>[..._notifications, ...fresh];
+        }
+      }
+    } catch (_) {
+      // Preserve loaded notifications on transient errors.
+    } finally {
+      _isLoadingMoreNotifications = false;
+      notifyListeners();
     }
   }
 

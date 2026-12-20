@@ -80,7 +80,10 @@ class _FakeFeedRepository extends Fake implements FeedRepository {
   Future<List<Post>> getBookmarkedPosts() async => const <Post>[];
 
   @override
-  Future<List<ActivityNotification>> getNotifications() async =>
+  Future<List<ActivityNotification>> getNotifications({
+    int offset = 0,
+    int limit = FeedRepository.notificationsPageSize,
+  }) async =>
       const <ActivityNotification>[];
 
   @override
@@ -348,7 +351,7 @@ void main() {
             .width,
         tester.getSize(find.byType(Scaffold)).width,
       );
-      expect(find.text('Edit'), findsOneWidget);
+      expect(find.text('Edit profile'), findsOneWidget);
       expect(find.text('10.9k'), findsOneWidget);
       expect(find.text('107'), findsOneWidget);
 
@@ -374,7 +377,7 @@ void main() {
       await tester.pump();
       expect(avatarTapped, isTrue);
 
-      await tester.tap(find.text('Edit'));
+      await tester.tap(find.text('Edit profile'));
       await tester.pump();
       expect(editTapped, isTrue);
 
@@ -433,8 +436,8 @@ void main() {
       greaterThan(tester.getTopLeft(find.text('Aditya Kumar')).dy),
     );
 
-    expect(find.text('Edit'), findsOneWidget);
-    await tester.tap(find.text('Edit'));
+    expect(find.text('Edit profile'), findsOneWidget);
+    await tester.tap(find.text('Edit profile'));
     await tester.pumpAndSettle();
 
     expect(find.text('Edit Profile'), findsOneWidget);

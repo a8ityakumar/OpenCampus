@@ -320,11 +320,33 @@ class _FeedPageState extends State<FeedPage> {
       );
     }
 
+    final showMore = widget.viewModel.hasMoreNotifications;
+    final loadingMore = widget.viewModel.isLoadingMoreNotifications;
+
     return ListView.separated(
       padding: const EdgeInsets.only(bottom: 24),
-      itemCount: items.length,
+      itemCount: items.length + (showMore ? 1 : 0),
       separatorBuilder: (_, __) => const Divider(height: 1),
       itemBuilder: (_, index) {
+        if (index == items.length) {
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            child: Center(
+              child: TextButton(
+                onPressed: loadingMore
+                    ? null
+                    : widget.viewModel.loadMoreNotifications,
+                child: loadingMore
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text('Show more'),
+              ),
+            ),
+          );
+        }
         final item = items[index];
         return _NotificationRow(
           item: item,
