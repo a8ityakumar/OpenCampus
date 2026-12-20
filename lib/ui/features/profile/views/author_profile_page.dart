@@ -252,14 +252,6 @@ class _AuthorProfilePageState extends State<AuthorProfilePage> {
                   ),
                   const Divider(height: 8),
                   ListTile(
-                    leading: const Icon(Icons.edit_outlined),
-                    title: const Text('Edit Profile & Banner'),
-                    onTap: () {
-                      Navigator.of(sheetContext).pop();
-                      _openEditProfile(profile);
-                    },
-                  ),
-                  ListTile(
                     leading: const Icon(Icons.group_outlined),
                     title: const Text('Followers'),
                     onTap: () {
@@ -340,30 +332,6 @@ class _AuthorProfilePageState extends State<AuthorProfilePage> {
                     }
                   },
                 ),
-                if (isOwnProfile) ...[
-                  const Divider(height: 12),
-                  ListTile(
-                    leading: Icon(
-                      Icons.logout_rounded,
-                      color: theme.colorScheme.error,
-                    ),
-                    title: Text(
-                      'Log Out',
-                      style: TextStyle(
-                        color: theme.colorScheme.error,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    onTap: () async {
-                      Navigator.of(sheetContext).pop();
-                      await widget.authRepository.signOut();
-                      if (mounted) {
-                        Navigator.of(context)
-                            .popUntil((route) => route.isFirst);
-                      }
-                    },
-                  ),
-                ],
               ],
             ),
           ),

@@ -367,14 +367,6 @@ class _ProfilePageState extends State<ProfilePage> {
                 ),
                 const Divider(height: 8),
                 ListTile(
-                  leading: const Icon(Icons.edit_outlined),
-                  title: const Text('Edit Profile & Banner'),
-                  onTap: () {
-                    Navigator.of(sheetContext).pop();
-                    _openEditProfile();
-                  },
-                ),
-                ListTile(
                   leading: const Icon(Icons.bookmark_outline_rounded),
                   title: const Text('Saved Posts'),
                   trailing: Text(
@@ -416,15 +408,6 @@ class _ProfilePageState extends State<ProfilePage> {
                     _openFollowList(followers: false);
                   },
                 ),
-                if (widget.accountRepository != null)
-                  ListTile(
-                    leading: const Icon(Icons.switch_account_outlined),
-                    title: const Text('Switch / Add Account'),
-                    onTap: () {
-                      Navigator.of(sheetContext).pop();
-                      _openAccountSwitcher();
-                    },
-                  ),
                 if (profile.isOwner)
                   ListTile(
                     leading: Icon(
@@ -446,57 +429,6 @@ class _ProfilePageState extends State<ProfilePage> {
                   onTap: () {
                     Navigator.of(sheetContext).pop();
                     _shareProfile(profile);
-                  },
-                ),
-                SwitchListTile(
-                  secondary: const Icon(Icons.visibility_outlined),
-                  title: const Text('Show online & last seen'),
-                  value: _viewModel.showOnlineStatus,
-                  onChanged: (value) async {
-                    Navigator.of(sheetContext).pop();
-                    final ok = await _viewModel.togglePresenceVisibility(value);
-                    if (!ok && mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Could not update presence setting.'),
-                        ),
-                      );
-                    }
-                  },
-                ),
-                const Divider(height: 12),
-                ListTile(
-                  leading: Icon(
-                    Icons.logout_rounded,
-                    color: theme.colorScheme.error,
-                  ),
-                  title: Text(
-                    'Log Out',
-                    style: TextStyle(
-                      color: theme.colorScheme.error,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  onTap: () {
-                    Navigator.of(sheetContext).pop();
-                    _handleSignOut();
-                  },
-                ),
-                ListTile(
-                  leading: Icon(
-                    Icons.delete_forever_outlined,
-                    color: theme.colorScheme.error,
-                  ),
-                  title: Text(
-                    'Delete Account',
-                    style: TextStyle(
-                      color: theme.colorScheme.error,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  onTap: () {
-                    Navigator.of(sheetContext).pop();
-                    _confirmDeleteAccount();
                   },
                 ),
               ],

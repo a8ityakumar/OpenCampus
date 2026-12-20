@@ -451,10 +451,14 @@ void main() {
     await tester.tap(find.byIcon(Icons.more_vert_rounded));
     await tester.pumpAndSettle();
 
-    expect(find.text('Edit Profile & Banner'), findsOneWidget);
+    expect(find.text('Settings'), findsOneWidget);
+    expect(find.text('Saved Posts'), findsOneWidget);
     expect(find.text('Followers'), findsWidgets);
     expect(find.text('Following'), findsWidgets);
     expect(find.text('Copy Profile Handle'), findsOneWidget);
-    expect(find.text('Log Out'), findsOneWidget);
+    expect(find.text('Edit Profile & Banner'), findsNothing);
+    expect(find.text('Show online & last seen'), findsNothing);
+    expect(find.text('Log Out'), findsNothing);
+    expect(find.text('Delete Account'), findsNothing);
   });
 }
