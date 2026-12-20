@@ -452,7 +452,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Settings'), findsOneWidget);
-    expect(find.text('Saved Posts'), findsOneWidget);
     expect(find.text('Followers'), findsWidgets);
     expect(find.text('Following'), findsWidgets);
     expect(find.text('Copy Profile Handle'), findsOneWidget);

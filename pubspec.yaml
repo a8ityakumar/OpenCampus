@@ -1,7 +1,7 @@
 name: open_campus
 description: A minimal social sharing app for college students and anyone to upload and share anything via Supabase.
 publish_to: 'none'
-version: 3.1.1+18
+version: 3.1.2+19
 
 environment:
   sdk: ^3.5.0
