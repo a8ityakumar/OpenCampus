@@ -388,15 +388,31 @@ class PostCard extends StatelessWidget {
                     children: [
                       Expanded(
                         child: onAuthorTap != null
-                            ? GestureDetector(
+                            ? InkWell(
+                                borderRadius: BorderRadius.circular(10),
                                 onTap: onAuthorTap,
-                                child: identityLine,
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    minHeight: 48,
+                                  ),
+                                  child: Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: identityLine,
+                                  ),
+                                ),
                               )
-                            : identityLine,
+                            : ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  minHeight: 48,
+                                ),
+                                child: Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: identityLine,
+                                ),
+                              ),
                       ),
                       IconButton(
                         tooltip: 'Post options',
-                        visualDensity: VisualDensity.compact,
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(
                           minWidth: 48,
