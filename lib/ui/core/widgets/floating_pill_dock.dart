@@ -104,9 +104,8 @@ class _DockIconButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final duration = frostedMotionDuration(context);
     final activeColor = theme.colorScheme.onSurface;
-    final inactiveColor = theme.colorScheme.onSurface.withValues(alpha: 0.48);
+    final inactiveColor = theme.colorScheme.onSurface.withValues(alpha: 0.45);
 
     return Semantics(
       button: true,
@@ -121,59 +120,45 @@ class _DockIconButton extends StatelessWidget {
           child: SizedBox(
             width: 48,
             height: 48,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Icon(
-                      selected ? destination.selectedIcon : destination.icon,
-                      size: 24,
-                      color: selected ? activeColor : inactiveColor,
-                    ),
-                    if (destination.badgeCount > 0)
-                      Positioned(
-                        top: -5,
-                        right: -8,
-                        child: Container(
-                          constraints: const BoxConstraints(
-                            minWidth: 16,
-                            minHeight: 16,
-                          ),
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFFF4D4F),
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          alignment: Alignment.center,
-                          child: Text(
-                            destination.badgeCount > 99
-                                ? '99+'
-                                : '${destination.badgeCount}',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.w800,
-                              height: 1.0,
-                            ),
+            child: Center(
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Icon(
+                    selected ? destination.selectedIcon : destination.icon,
+                    size: 24,
+                    color: selected ? activeColor : inactiveColor,
+                  ),
+                  if (destination.badgeCount > 0)
+                    Positioned(
+                      top: -5,
+                      right: -8,
+                      child: Container(
+                        constraints: const BoxConstraints(
+                          minWidth: 16,
+                          minHeight: 16,
+                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFF4D4F),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          destination.badgeCount > 99
+                              ? '99+'
+                              : '${destination.badgeCount}',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w800,
+                            height: 1.0,
                           ),
                         ),
                       ),
-                  ],
-                ),
-                const SizedBox(height: 3),
-                AnimatedContainer(
-                  duration: duration,
-                  curve: Curves.easeOutCubic,
-                  width: selected ? 4 : 0,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: activeColor,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-              ],
+                    ),
+                ],
+              ),
             ),
           ),
         ),

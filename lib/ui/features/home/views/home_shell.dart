@@ -61,7 +61,6 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   late final FeedViewModel _feedViewModel;
-  late final PageController _pageController;
   StreamSubscription<ActivityNotification>? _notificationSub;
   Timer? _bannerDismissTimer;
   Timer? _presenceTimer;
@@ -99,7 +98,6 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _pageController = PageController(initialPage: _selectedIndex);
     _feedViewModel = FeedViewModel(
       feedRepository: widget.feedRepository,
       authRepository: widget.authRepository,
@@ -224,7 +222,6 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     _stopPresenceHeartbeat();
     _bannerDismissTimer?.cancel();
     _notificationSub?.cancel();
-    _pageController.dispose();
     _feedViewModel.dispose();
     super.dispose();
   }
@@ -240,11 +237,6 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   void _selectTab(int index) {
     if (index == _selectedIndex) return;
     setState(() => _selectedIndex = index);
-    _pageController.animateToPage(
-      index,
-      duration: const Duration(milliseconds: 300),
-      curve: Curves.easeOutCubic,
-    );
   }
 
   Future<void> _openAccountSwitcher() async {
@@ -396,13 +388,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         body: FrostedBackdrop(
           child: Stack(
             children: [
-              PageView(
-                controller: _pageController,
-                onPageChanged: (index) {
-                  if (_selectedIndex != index) {
-                    setState(() => _selectedIndex = index);
-                  }
-                },
+              IndexedStack(
+                index: _selectedIndex,
                 children: pages,
               ),
               Positioned(
