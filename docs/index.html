@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="color-scheme" content="dark light" />
+  <title>Download OpenCampus</title>
+  <meta name="description" content="Download the latest OpenCampus Android APK. Your campus feed, media sharing, and real-time chats in one minimal space." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23000000'/%3E%3Ccircle cx='32' cy='32' r='16' fill='none' stroke='%23ffffff' stroke-width='5'/%3E%3Ccircle cx='32' cy='32' r='5' fill='%23fad15a'/%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bg: #f6f6f7;
+      --surface: #ffffff;
+      --surface-muted: #efeff1;
+      --text: #0a0a0b;
+      --text-muted: #5c5c66;
+      --border: rgba(10, 10, 11, 0.09);
+      --accent-bg: #0a0a0b;
+      --accent-fg: #ffffff;
+      --accent-hover: #232327;
+      --note-bg: rgba(10, 10, 11, 0.04);
+      --dot: #16a34a;
+      --badge-gold: #c79300;
+      --shadow: 0 18px 50px rgba(0, 0, 0, 0.06);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #000000;
+        --surface: #0b0b0e;
+        --surface-muted: #141418;
+        --text: #f5f5f7;
+        --text-muted: #9898a3;
+        --border: rgba(255, 255, 255, 0.1);
+        --accent-bg: #ffffff;
+        --accent-fg: #000000;
+        --accent-hover: #e4e4e7;
+        --note-bg: rgba(255, 255, 255, 0.045);
+        --dot: #22c55e;
+        --badge-gold: #fad15a;
+        --shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+      }
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI", Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+
+    body {
+      min-height: 100svh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: max(18px, env(safe-area-inset-top)) 18px max(22px, env(safe-area-inset-bottom));
+    }
+
+    .card {
+      width: 100%;
+      max-width: 420px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 28px;
+      padding: 32px 24px 24px;
+      text-align: center;
+      box-shadow: var(--shadow);
+    }
+
+    .app-icon {
+      width: 76px;
+      height: 76px;
+      margin: 0 auto 18px;
+      display: grid;
+      place-items: center;
+      border-radius: 22px;
+      background: #000000;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.24);
+    }
+
+    .app-icon svg {
+      width: 44px;
+      height: 44px;
+      display: block;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      margin-bottom: 12px;
+    }
+
+    .pill-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--dot);
+      flex: 0 0 auto;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 30px;
+      line-height: 1.1;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+    }
+
+    .tagline {
+      margin: 10px auto 24px;
+      max-width: 310px;
+      font-size: 15px;
+      line-height: 1.45;
+      color: var(--text-muted);
+    }
+
+    .download-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      width: 100%;
+      min-height: 56px;
+      padding: 15px 20px;
+      border-radius: 16px;
+      background: var(--accent-bg);
+      color: var(--accent-fg);
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      text-decoration: none;
+      transition: transform 0.14s ease, background-color 0.14s ease, opacity 0.14s ease;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .download-btn:hover {
+      background: var(--accent-hover);
+    }
+
+    .download-btn:active {
+      transform: scale(0.985);
+    }
+
+    .download-btn svg {
+      width: 20px;
+      height: 20px;
+      flex: 0 0 auto;
+    }
+
+    .meta {
+      margin-top: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .meta strong {
+      color: var(--text);
+      font-weight: 700;
+    }
+
+    .meta-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .sep {
+      opacity: 0.45;
+    }
+
+    .note {
+      margin-top: 20px;
+      padding: 13px 14px;
+      border-radius: 16px;
+      background: var(--note-bg);
+      border: 1px solid var(--border);
+      text-align: left;
+      font-size: 12.5px;
+      line-height: 1.48;
+      color: var(--text-muted);
+    }
+
+    .note strong {
+      color: var(--text);
+      font-weight: 700;
+    }
+
+    .footer-links {
+      margin-top: 16px;
+      display: flex;
+      justify-content: center;
+      gap: 16px;
+      font-size: 12.5px;
+    }
+
+    .footer-links a {
+      color: var(--text-muted);
+      text-decoration: none;
+      font-weight: 600;
+    }
+
+    .footer-links a:hover {
+      color: var(--text);
+      text-decoration: underline;
+    }
+
+    .spinner {
+      display: inline-block;
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      border: 2px solid var(--border);
+      border-top-color: var(--text);
+      animation: spin 0.7s linear infinite;
+      vertical-align: -1px;
+      margin-right: 6px;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    @media (max-height: 620px) {
+      .card {
+        padding: 22px 20px 18px;
+      }
+      .app-icon {
+        width: 64px;
+        height: 64px;
+        margin-bottom: 12px;
+      }
+      .tagline {
+        margin: 8px auto 18px;
+        font-size: 14px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="card" aria-label="Download OpenCampus">
+    <div class="app-icon" aria-hidden="true">
+      <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="32" cy="32" r="20" stroke="#ffffff" stroke-width="5.5" />
+        <path d="M46 18L39 25" stroke="#000000" stroke-width="10" stroke-linecap="round" />
+        <circle cx="32" cy="32" r="6" fill="#fad15a" />
+      </svg>
+    </div>
+
+    <div class="pill">
+      <span class="pill-dot" aria-hidden="true"></span>
+      <span>Android APK</span>
+    </div>
+
+    <h1>OpenCampus</h1>
+    <p class="tagline">Your campus feed, media sharing &amp; real-time chats in one minimal space.</p>
+
+    <a
+      id="download-btn"
+      class="download-btn"
+      href="https://github.com/a8ityakumar/OpenCampus/releases/latest"
+      rel="noopener noreferrer"
+    >
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 3v12" />
+        <path d="m7 10 5 5 5-5" />
+        <path d="M5 20h14" />
+      </svg>
+      <span>Download Latest Version</span>
+    </a>
+
+    <div class="meta" aria-live="polite">
+      <div id="version-text">
+        <span class="spinner" aria-hidden="true"></span>Checking latest release…
+      </div>
+      <div class="meta-row" id="file-meta">
+        <span>For Android devices</span>
+      </div>
+    </div>
+
+    <div class="note">
+      <strong>Install tip:</strong> This app is for <strong>Android</strong>. When installing for the first time, if Android asks for <strong>"Install unknown apps"</strong> permission, tap <strong>Allow</strong> to finish installing.
+    </div>
+
+    <div class="footer-links">
+      <a id="release-link" href="https://github.com/a8ityakumar/OpenCampus/releases/latest" target="_blank" rel="noopener noreferrer">Release notes</a>
+      <a href="https://github.com/a8ityakumar/OpenCampus" target="_blank" rel="noopener noreferrer">GitHub</a>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      const API_URL = "https://api.github.com/repos/a8ityakumar/OpenCampus/releases/latest";
+      const FALLBACK_URL = "https://github.com/a8ityakumar/OpenCampus/releases/latest";
+      const APK_NAME = "OpenCampus-android.apk";
+
+      const downloadBtn = document.getElementById("download-btn");
+      const versionText = document.getElementById("version-text");
+      const fileMeta = document.getElementById("file-meta");
+      const releaseLink = document.getElementById("release-link");
+
+      function formatSize(bytes) {
+        if (!Number.isFinite(bytes) || bytes <= 0) return "";
+        const mb = bytes / (1024 * 1024);
+        return mb >= 1 ? mb.toFixed(1) + " MB" : Math.round(bytes / 1024) + " KB";
+      }
+
+      function applyFallback() {
+        downloadBtn.href = FALLBACK_URL;
+        releaseLink.href = FALLBACK_URL;
+        versionText.textContent = "Latest release available on GitHub";
+        fileMeta.innerHTML = "<span>For Android devices</span>";
+      }
+
+      async function loadLatestRelease() {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 7000);
+
+        try {
+          const response = await fetch(API_URL, {
+            headers: { Accept: "application/vnd.github+json" },
+            cache: "no-store",
+            signal: controller.signal,
+          });
+          clearTimeout(timer);
+
+          if (!response.ok) {
+            applyFallback();
+            return;
+          }
+
+          const release = await response.json();
+          const tag = typeof release.tag_name === "string" && release.tag_name.trim()
+            ? release.tag_name.trim()
+            : "";
+          const assets = Array.isArray(release.assets) ? release.assets : [];
+          const apkAsset = assets.find((a) => a && a.name === APK_NAME)
+            || assets.find((a) => a && typeof a.name === "string" && a.name.toLowerCase().endsWith(".apk"));
+
+          if (apkAsset && typeof apkAsset.browser_download_url === "string") {
+            downloadBtn.href = apkAsset.browser_download_url;
+          } else {
+            downloadBtn.href = FALLBACK_URL;
+          }
+
+          if (typeof release.html_url === "string") {
+            releaseLink.href = release.html_url;
+          }
+
+          if (tag) {
+            versionText.innerHTML = "Latest version: <strong></strong>";
+            versionText.querySelector("strong").textContent = tag;
+          } else {
+            versionText.textContent = "Latest release ready";
+          }
+
+          const sizeLabel = apkAsset ? formatSize(apkAsset.size) : "";
+          fileMeta.innerHTML = sizeLabel
+            ? "<span>" + sizeLabel + "</span><span class='sep' aria-hidden='true'>•</span><span>For Android devices</span>"
+            : "<span>For Android devices</span>";
+        } catch (_err) {
+          clearTimeout(timer);
+          applyFallback();
+        }
+      }
+
+      loadLatestRelease();
+    })();
+  </script>
+</body>
+</html>
