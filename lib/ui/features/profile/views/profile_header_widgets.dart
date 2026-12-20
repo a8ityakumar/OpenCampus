@@ -652,65 +652,6 @@ class _InlineStatText extends StatelessWidget {
   }
 }
 
-class _CompactFollowStat extends StatelessWidget {
-  const _CompactFollowStat({
-    required this.value,
-    required this.label,
-    this.onTap,
-  });
-
-  final String value;
-  final String label;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final content = ConstrainedBox(
-      constraints: const BoxConstraints(minWidth: 52, minHeight: 48),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(
-              value,
-              style: theme.textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w800,
-                color: theme.colorScheme.onSurface,
-              ),
-            ),
-            const SizedBox(height: 1),
-            Text(
-              label,
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-
-    if (onTap == null) return content;
-
-    return Semantics(
-      button: true,
-      excludeSemantics: true,
-      label: '$value $label',
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(12),
-          onTap: onTap,
-          child: content,
-        ),
-      ),
-    );
-  }
-}
-
 /// Minimal frosted-glass hero card for a member's Space or public profile.
 class CampusProfileHeroCard extends StatelessWidget {
   /// Creates a [CampusProfileHeroCard].
