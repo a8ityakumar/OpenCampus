@@ -3,10 +3,10 @@ class AppVersion {
   const AppVersion._();
 
   /// Semantic version name (`MAJOR.MINOR.PATCH`).
-  static const String current = '3.0.0';
+  static const String current = '3.1.0';
 
   /// Monotonically increasing Android/iOS build number.
-  static const int buildNumber = 16;
+  static const int buildNumber = 17;
 
   /// Display label (`v3.0.0`).
   static const String displayLabel = 'v$current';

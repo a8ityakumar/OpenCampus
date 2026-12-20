@@ -144,6 +144,109 @@ class ProfileViewModel extends ChangeNotifier {
     }
   }
 
+  /// Picks raw avatar image bytes from gallery so callers can present a crop preview.
+  Future<({Uint8List bytes, String fileName})?> pickAvatarBytes() async {
+    _errorMessage = null;
+    final picked = await _imagePicker.pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 1600,
+      maxHeight: 1600,
+      imageQuality: 92,
+    );
+    if (picked == null) return null;
+
+    final fileName = p.basename(picked.name);
+    if (!MediaUrlHelper.isAllowedImage(
+      fileName: fileName,
+      mimeType: picked.mimeType,
+    )) {
+      _errorMessage = MediaUrlHelper.unsupportedImageMessage;
+      notifyListeners();
+      return null;
+    }
+
+    return (bytes: await picked.readAsBytes(), fileName: fileName);
+  }
+
+  /// Stores cropped avatar bytes in the edit sheet draft.
+  void setPendingAvatar(Uint8List bytes, String fileName) {
+    _pendingAvatarBytes = bytes;
+    _pendingAvatarFileName = fileName;
+    _successMessage = null;
+    notifyListeners();
+  }
+
+  /// Picks raw banner image bytes from gallery so callers can present a crop preview.
+  Future<({Uint8List bytes, String fileName})?> pickBannerBytes() async {
+    _errorMessage = null;
+    final picked = await _imagePicker.pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 2000,
+      maxHeight: 1400,
+      imageQuality: 92,
+    );
+    if (picked == null) return null;
+
+    final fileName = p.basename(picked.name);
+    if (!MediaUrlHelper.isAllowedImage(
+      fileName: fileName,
+      mimeType: picked.mimeType,
+    )) {
+      _errorMessage = MediaUrlHelper.unsupportedImageMessage;
+      notifyListeners();
+      return null;
+    }
+
+    return (bytes: await picked.readAsBytes(), fileName: fileName);
+  }
+
+  /// Stores cropped banner bytes in the edit sheet draft.
+  void setPendingBanner(Uint8List bytes, String fileName) {
+    _pendingBannerBytes = bytes;
+    _pendingBannerFileName = fileName;
+    _clearBanner = false;
+    _successMessage = null;
+    notifyListeners();
+  }
+
+  /// Uploads pre-cropped banner [bytes] directly to Supabase.
+  Future<bool> saveBannerBytes(Uint8List bytes, String fileName) async {
+    final user = _authRepository.currentUser;
+    if (user == null) return false;
+
+    _isSaving = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      _profile = await _profileRepository.saveBanner(
+        userId: user.id,
+        bannerBytes: bytes,
+        bannerFileName: fileName,
+      );
+      _pendingBannerBytes = null;
+      _pendingBannerFileName = null;
+      _clearBanner = false;
+      _successMessage = 'Banner updated.';
+      return true;
+    } on MediaValidationException catch (error) {
+      _errorMessage = error.message;
+      return false;
+    } on PostgrestException catch (error) {
+      _errorMessage = error.message;
+      return false;
+    } on StorageException catch (error) {
+      _errorMessage = error.message;
+      return false;
+    } catch (_) {
+      _errorMessage = 'Could not update banner.';
+      return false;
+    } finally {
+      _isSaving = false;
+      notifyListeners();
+    }
+  }
+
   /// Picks a new avatar image from the gallery (`jpg`/`png`/`webp`/`gif`).
   Future<void> pickAvatar() async {
     _errorMessage = null;

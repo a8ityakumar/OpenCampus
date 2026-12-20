@@ -10,6 +10,7 @@ import '../../../core/widgets/frosted_glass.dart';
 import '../../../core/widgets/user_avatar.dart';
 import '../../feed/view_models/feed_view_model.dart';
 import '../view_models/profile_view_model.dart';
+import 'image_crop_preview_page.dart';
 
 /// Shared modal bottom sheet for editing the signed-in user's banner, photo,
 /// display name, handle, campus/details line, bio, and link.
@@ -142,7 +143,27 @@ abstract final class EditProfileSheet {
                           TextButton.icon(
                             onPressed: activeViewModel.isSaving
                                 ? null
-                                : activeViewModel.pickBanner,
+                                : () async {
+                                    final picked =
+                                        await activeViewModel.pickBannerBytes();
+                                    if (picked == null ||
+                                        !sheetContext.mounted) {
+                                      return;
+                                    }
+                                    final cropped =
+                                        await ImageCropPreviewPage.show(
+                                      sheetContext,
+                                      imageBytes: picked.bytes,
+                                      isCircle: false,
+                                      title: 'Adjust banner',
+                                    );
+                                    if (cropped != null) {
+                                      activeViewModel.setPendingBanner(
+                                        cropped,
+                                        'banner.png',
+                                      );
+                                    }
+                                  },
                             icon: const Icon(
                               Icons.photo_library_outlined,
                               size: 18,
@@ -189,7 +210,27 @@ abstract final class EditProfileSheet {
                             TextButton(
                               onPressed: activeViewModel.isSaving
                                   ? null
-                                  : activeViewModel.pickAvatar,
+                                  : () async {
+                                      final picked = await activeViewModel
+                                          .pickAvatarBytes();
+                                      if (picked == null ||
+                                          !sheetContext.mounted) {
+                                        return;
+                                      }
+                                      final cropped =
+                                          await ImageCropPreviewPage.show(
+                                        sheetContext,
+                                        imageBytes: picked.bytes,
+                                        isCircle: true,
+                                        title: 'Adjust photo',
+                                      );
+                                      if (cropped != null) {
+                                        activeViewModel.setPendingAvatar(
+                                          cropped,
+                                          'avatar.png',
+                                        );
+                                      }
+                                    },
                               child: const Text('Change Photo'),
                             ),
                           ],
@@ -333,10 +374,23 @@ abstract final class EditProfileSheet {
       return updated;
     }
 
+    Future<AppProfile?> pickCropAndSave() async {
+      final picked = await viewModel.pickBannerBytes();
+      if (picked == null || !context.mounted) return null;
+      final cropped = await ImageCropPreviewPage.show(
+        context,
+        imageBytes: picked.bytes,
+        isCircle: false,
+        title: 'Adjust banner',
+      );
+      if (cropped == null) return null;
+      final ok = await viewModel.saveBannerBytes(cropped, 'banner.png');
+      return applyResult(ok);
+    }
+
     final hasBanner = (profile.bannerUrl ?? '').trim().isNotEmpty;
     if (!hasBanner) {
-      final ok = await viewModel.pickAndSaveBanner();
-      return applyResult(ok);
+      return pickCropAndSave();
     }
 
     AppProfile? updatedResult;
@@ -356,8 +410,7 @@ abstract final class EditProfileSheet {
                   title: const Text('Change Banner'),
                   onTap: () async {
                     Navigator.of(sheetContext).pop();
-                    final ok = await viewModel.pickAndSaveBanner();
-                    updatedResult = await applyResult(ok);
+                    updatedResult = await pickCropAndSave();
                   },
                 ),
                 ListTile(
