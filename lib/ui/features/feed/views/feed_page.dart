@@ -15,6 +15,7 @@ import '../../../core/utils/post_actions_helper.dart';
 import '../../../core/widgets/frosted_glass.dart';
 import '../../../core/widgets/underline_tab_bar.dart';
 import '../../../core/widgets/user_avatar.dart';
+import '../../chats/views/chat_thread_page.dart';
 import '../../profile/views/author_profile_page.dart';
 import '../view_models/feed_view_model.dart';
 import 'post_card.dart';
@@ -362,11 +363,13 @@ class _FeedPageState extends State<FeedPage> {
 
   Widget _buildTimelinePost(Post post) {
     final canModerate = widget.viewModel.currentUserIsStaff;
+    final isOwner = widget.viewModel.currentUserId == post.authorId;
     return PostCard(
       post: post,
       flatTimeline: true,
-      isOwner: widget.viewModel.currentUserId == post.authorId,
+      isOwner: isOwner,
       canModerate: canModerate,
+      isFollowing: widget.viewModel.isFollowing(post.authorId),
       onAuthorTap: () => _openAuthorProfile(post.author),
       onToggleLike: () => _handleLike(post),
       onToggleBookmark: () => _handleBookmark(post),
@@ -374,6 +377,27 @@ class _FeedPageState extends State<FeedPage> {
       onOpenAttachment: () => PostActionsHelper.openAttachment(context, post),
       onTogglePin: canModerate ? () => _handleTogglePin(post) : null,
       onDelete: () => _confirmDelete(post),
+      onToggleFollow: !isOwner
+          ? () async {
+              if (!await widget.onEnsureSignedIn() || !mounted) return;
+              await widget.viewModel.toggleFollow(post.authorId);
+            }
+          : null,
+      onMessage: !isOwner && widget.chatRepository != null
+          ? () async {
+              if (!await widget.onEnsureSignedIn() || !mounted) return;
+              await Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => ChatThreadPage(
+                    peer: post.author,
+                    chatRepository: widget.chatRepository!,
+                    authRepository: widget.authRepository,
+                    profileRepository: widget.profileRepository,
+                  ),
+                ),
+              );
+            }
+          : null,
       onOpenComments: () => PostDetailSheet.show(
         context,
         post: post,

@@ -99,4 +99,88 @@ void main() {
       handle.dispose();
     }
   });
+
+  testWidgets(
+      'PostCard upper 3-dot popup exposes Follow, Message, Block, Report, and admin Pin/Delete',
+      (WidgetTester tester) async {
+    var followTapped = false;
+    var messageTapped = false;
+    var pinTapped = false;
+    var deleteTapped = false;
+
+    final post = Post(
+      id: 'post-2',
+      authorId: 'user-2',
+      author: const AppProfile(
+        id: 'user-2',
+        displayName: 'K. Hassan',
+        username: 'hassan',
+        campusTag: 'ABESIT',
+        isVerified: true,
+      ),
+      caption: 'Reference post style test.',
+      mediaKind: MediaKind.text,
+      createdAt: DateTime.now().subtract(const Duration(hours: 16)),
+      likeCount: 12,
+      commentCount: 3,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark(),
+        home: Scaffold(
+          body: PostCard(
+            post: post,
+            isOwner: false,
+            canModerate: true,
+            isFollowing: false,
+            onToggleLike: () {},
+            onOpenComments: () {},
+            onToggleFollow: () => followTapped = true,
+            onMessage: () => messageTapped = true,
+            onTogglePin: () => pinTapped = true,
+            onDelete: () => deleteTapped = true,
+            onToggleBookmark: () {},
+            onShare: () {},
+          ),
+        ),
+      ),
+    );
+
+    // Displays username (@hassan) and plain-text college name (ABESIT).
+    expect(find.text('@hassan'), findsOneWidget);
+    expect(find.text('ABESIT'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Post options'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Pin post to top'), findsOneWidget);
+    expect(find.text('Follow @hassan'), findsOneWidget);
+    expect(find.text('Message @hassan'), findsOneWidget);
+    expect(find.text('Block @hassan'), findsOneWidget);
+    expect(find.text('Report post'), findsOneWidget);
+    expect(find.text('Remove post (Moderation)'), findsOneWidget);
+
+    await tester.tap(find.text('Follow @hassan'));
+    await tester.pumpAndSettle();
+    expect(followTapped, isTrue);
+
+    await tester.tap(find.byTooltip('Post options'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Message @hassan'));
+    await tester.pumpAndSettle();
+    expect(messageTapped, isTrue);
+
+    await tester.tap(find.byTooltip('Post options'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pin post to top'));
+    await tester.pumpAndSettle();
+    expect(pinTapped, isTrue);
+
+    await tester.tap(find.byTooltip('Post options'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Remove post (Moderation)'));
+    await tester.pumpAndSettle();
+    expect(deleteTapped, isTrue);
+  });
 }
