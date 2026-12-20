@@ -103,20 +103,26 @@ void main() {
         expect(find.byKey(const ValueKey<String>('role-badge-gold')), findsOneWidget);
         expect(find.bySemanticsLabel(RegExp('Platform Owner')), findsOneWidget);
         expect(find.text('Pinned announcement'), findsOneWidget);
-        expect(find.byTooltip('Unpin post'), findsOneWidget);
-        expect(find.byTooltip('Remove post (Moderation)'), findsOneWidget);
+        expect(find.byTooltip('Post options'), findsOneWidget);
 
         await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
         await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
         await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
         await expectLater(tester, meetsGuideline(textContrastGuideline));
 
-        await tester.tap(find.byTooltip('Unpin post'));
-        await tester.pump();
+        await tester.tap(find.byTooltip('Post options'));
+        await tester.pumpAndSettle();
+        expect(find.text('Unpin post'), findsOneWidget);
+        expect(find.text('Remove post (Moderation)'), findsOneWidget);
+        await tester.tap(find.text('Unpin post'));
+        await tester.pumpAndSettle();
         expect(pinTapped, isTrue);
 
-        await tester.tap(find.byTooltip('Remove post (Moderation)'));
-        await tester.pump();
+        await tester.tap(find.byTooltip('Post options'));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('Remove post (Moderation)'));
+        await tester.tap(find.text('Remove post (Moderation)'));
+        await tester.pumpAndSettle();
         expect(deleteTapped, isTrue);
       } finally {
         handle.dispose();

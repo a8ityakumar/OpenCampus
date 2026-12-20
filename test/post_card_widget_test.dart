@@ -179,6 +179,7 @@ void main() {
 
     await tester.tap(find.byTooltip('Post options'));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Remove post (Moderation)'));
     await tester.tap(find.text('Remove post (Moderation)'));
     await tester.pumpAndSettle();
     expect(deleteTapped, isTrue);

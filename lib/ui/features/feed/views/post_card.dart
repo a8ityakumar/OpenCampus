@@ -315,8 +315,27 @@ class PostCard extends StatelessWidget {
         ? Semantics(
             button: true,
             label: 'View profile of ${post.author.handleLabel}',
-            child: GestureDetector(
+            child: InkWell(
+              customBorder: const CircleBorder(),
               onTap: onAuthorTap,
+              child: SizedBox(
+                width: 48,
+                height: 48,
+                child: Center(
+                  child: UserAvatar(
+                    name: post.author.primaryLabel,
+                    avatarUrl: post.author.avatarUrl,
+                    radius: 20,
+                    decorative: true,
+                  ),
+                ),
+              ),
+            ),
+          )
+        : SizedBox(
+            width: 48,
+            height: 48,
+            child: Center(
               child: UserAvatar(
                 name: post.author.primaryLabel,
                 avatarUrl: post.author.avatarUrl,
@@ -324,12 +343,6 @@ class PostCard extends StatelessWidget {
                 decorative: true,
               ),
             ),
-          )
-        : UserAvatar(
-            name: post.author.primaryLabel,
-            avatarUrl: post.author.avatarUrl,
-            radius: 20,
-            decorative: true,
           );
 
     final pinnedAccent =
