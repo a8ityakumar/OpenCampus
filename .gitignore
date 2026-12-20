@@ -76,3 +76,9 @@ migrate_working_dir/
 
 # Local downloaded release binaries
 releases/
+
+# Permanent Android signing keys (NEVER commit)
+*.jks
+*.keystore
+*.jks.base64
+android/key.properties

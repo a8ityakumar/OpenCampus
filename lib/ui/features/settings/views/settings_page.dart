@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/config/app_settings_controller.dart';
+import '../../../../core/config/app_version.dart';
 import '../../../core/widgets/frosted_glass.dart';
 
 /// Minimal OLED-black Settings screen controlling frosted glass effect,
@@ -16,7 +17,7 @@ class SettingsPage extends StatefulWidget {
     this.onSwitchAccount,
     this.onLogOut,
     this.onDeleteAccount,
-    this.appVersion = 'v2.15.4',
+    this.appVersion = AppVersion.displayLabel,
   });
 
   /// Optional controller override (defaults to [AppSettingsController.instance]).

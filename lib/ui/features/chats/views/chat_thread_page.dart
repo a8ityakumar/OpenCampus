@@ -55,7 +55,12 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
   UserPresence? _presence;
   RealtimeChannel? _insertChannel;
   RealtimeChannel? _updateChannel;
+  RealtimeChannel? _typingChannel;
   Timer? _seenTickTimer;
+  Timer? _peerTypingTimer;
+  Timer? _sendTypingStopTimer;
+  DateTime? _lastTypingSentAt;
+  bool _peerIsTyping = false;
   bool _isLoading = true;
   bool _isSending = false;
   String? _errorMessage;
@@ -80,6 +85,13 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
   @override
   void dispose() {
     _seenTickTimer?.cancel();
+    _peerTypingTimer?.cancel();
+    _sendTypingStopTimer?.cancel();
+    final typingCh = _typingChannel;
+    _typingChannel = null;
+    if (typingCh != null) {
+      unawaited(widget.chatRepository.removeRealtimeChannel(typingCh));
+    }
     final insertCh = _insertChannel;
     _insertChannel = null;
     if (insertCh != null) {
@@ -146,6 +158,69 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
       },
       channelSuffix: 'thread-upd-${widget.peer.id}',
     );
+
+    try {
+      _typingChannel = widget.chatRepository.watchTyping(
+        userA: myId,
+        userB: widget.peer.id,
+        onTyping: (senderId, isTyping) {
+          if (!mounted || senderId != widget.peer.id) return;
+          _peerTypingTimer?.cancel();
+          if (isTyping) {
+            setState(() => _peerIsTyping = true);
+            _peerTypingTimer = Timer(const Duration(seconds: 3), () {
+              if (mounted) setState(() => _peerIsTyping = false);
+            });
+          } else {
+            setState(() => _peerIsTyping = false);
+          }
+        },
+      );
+    } catch (_) {}
+  }
+
+  void _onInputChanged(String raw) {
+    final myId = _myId;
+    final channel = _typingChannel;
+    if (myId == null || channel == null) return;
+    final hasText = raw.trim().isNotEmpty;
+    _sendTypingStopTimer?.cancel();
+
+    if (!hasText) {
+      _lastTypingSentAt = null;
+      unawaited(
+        widget.chatRepository.sendTyping(
+          channel: channel,
+          userId: myId,
+          isTyping: false,
+        ),
+      );
+      return;
+    }
+
+    final now = DateTime.now();
+    if (_lastTypingSentAt == null ||
+        now.difference(_lastTypingSentAt!).inMilliseconds >= 1000) {
+      _lastTypingSentAt = now;
+      unawaited(
+        widget.chatRepository.sendTyping(
+          channel: channel,
+          userId: myId,
+          isTyping: true,
+        ),
+      );
+    }
+
+    _sendTypingStopTimer = Timer(const Duration(milliseconds: 2400), () {
+      _lastTypingSentAt = null;
+      unawaited(
+        widget.chatRepository.sendTyping(
+          channel: channel,
+          userId: myId,
+          isTyping: false,
+        ),
+      );
+    });
   }
 
   Future<void> _markRead() async {
@@ -214,6 +289,17 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
     if (text.isEmpty) return;
 
     setState(() => _isSending = true);
+    _sendTypingStopTimer?.cancel();
+    _lastTypingSentAt = null;
+    if (_typingChannel != null) {
+      unawaited(
+        widget.chatRepository.sendTyping(
+          channel: _typingChannel!,
+          userId: myId,
+          isTyping: false,
+        ),
+      );
+    }
     try {
       final sent = await widget.chatRepository.sendMessage(
         senderId: myId,
@@ -386,7 +472,17 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
                                 ],
                               ],
                             ),
-                            if (statusText.isNotEmpty)
+                            if (_peerIsTyping)
+                              Text(
+                                'typing...',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: const Color(0xFF22C55E),
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              )
+                            else if (statusText.isNotEmpty)
                               Text(
                                 statusText,
                                 maxLines: 1,
@@ -529,6 +625,7 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
                         Expanded(
                           child: TextField(
                             controller: _inputController,
+                            onChanged: _onInputChanged,
                             maxLines: 4,
                             minLines: 1,
                             maxLength: 2000,

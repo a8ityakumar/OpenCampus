@@ -64,6 +64,10 @@ class _ChatsPageState extends State<ChatsPage> {
   Timer? _searchDebounce;
   RealtimeChannel? _insertChannel;
   RealtimeChannel? _updateChannel;
+  final Map<String, RealtimeChannel> _typingChannels =
+      <String, RealtimeChannel>{};
+  final Map<String, Timer> _typingTimers = <String, Timer>{};
+  final Set<String> _typingPeerIds = <String>{};
   String? _subscribedUserId;
 
   List<ChatConversationSummary> _conversations =
@@ -97,6 +101,15 @@ class _ChatsPageState extends State<ChatsPage> {
   }
 
   void _removeSubscriptions() {
+    for (final timer in _typingTimers.values) {
+      timer.cancel();
+    }
+    _typingTimers.clear();
+    _typingPeerIds.clear();
+    for (final ch in _typingChannels.values) {
+      unawaited(widget.chatRepository.removeRealtimeChannel(ch));
+    }
+    _typingChannels.clear();
     final inCh = _insertChannel;
     _insertChannel = null;
     if (inCh != null) {
@@ -184,11 +197,43 @@ class _ChatsPageState extends State<ChatsPage> {
         _suggestedProfiles = suggested;
         _isLoading = false;
       });
+      _syncTypingChannels(myId, conversations);
       _emitUnreadCount(conversations);
     } catch (_) {
       if (mounted) {
         setState(() => _isLoading = false);
       }
+    }
+  }
+
+  void _syncTypingChannels(
+    String myId,
+    List<ChatConversationSummary> conversations,
+  ) {
+    for (final convo in conversations) {
+      final peerId = convo.peer.id;
+      if (_typingChannels.containsKey(peerId)) continue;
+      try {
+        final channel = widget.chatRepository.watchTyping(
+          userA: myId,
+          userB: peerId,
+          onTyping: (senderId, isTyping) {
+            if (!mounted || senderId != peerId) return;
+            _typingTimers[peerId]?.cancel();
+            if (isTyping) {
+              setState(() => _typingPeerIds.add(peerId));
+              _typingTimers[peerId] = Timer(const Duration(seconds: 3), () {
+                if (mounted) {
+                  setState(() => _typingPeerIds.remove(peerId));
+                }
+              });
+            } else {
+              setState(() => _typingPeerIds.remove(peerId));
+            }
+          },
+        );
+        _typingChannels[peerId] = channel;
+      } catch (_) {}
     }
   }
 
@@ -433,6 +478,8 @@ class _ChatsPageState extends State<ChatsPage> {
                                           in filteredConversations) ...[
                                         _ConversationTile(
                                           summary: convo,
+                                          isTyping: _typingPeerIds
+                                              .contains(convo.peer.id),
                                           timeLabel: _formatRelativeTime(
                                             convo.lastMessageAt,
                                           ),
@@ -575,11 +622,19 @@ class _ConversationTile extends StatelessWidget {
     required this.summary,
     required this.timeLabel,
     required this.onTap,
+    this.isTyping = false,
   });
 
   final ChatConversationSummary summary;
   final String timeLabel;
   final VoidCallback onTap;
+  final bool isTyping;
+
+  String _unreadLabel(int count) {
+    if (count <= 1) return '1 new message';
+    if (count <= 3) return '$count new messages';
+    return '4+ new messages';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -651,15 +706,22 @@ class _ConversationTile extends StatelessWidget {
                     children: [
                       Expanded(
                         child: Text(
-                          summary.previewText,
+                          isTyping
+                              ? 'typing...'
+                              : (unread
+                                  ? _unreadLabel(summary.unreadCount)
+                                  : summary.previewText),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.bodySmall?.copyWith(
-                            color: unread
-                                ? scheme.onSurface
-                                : scheme.onSurfaceVariant,
-                            fontWeight:
-                                unread ? FontWeight.w700 : FontWeight.w400,
+                            color: isTyping
+                                ? const Color(0xFF22C55E)
+                                : (unread
+                                    ? scheme.onSurface
+                                    : scheme.onSurfaceVariant),
+                            fontWeight: (isTyping || unread)
+                                ? FontWeight.w700
+                                : FontWeight.w400,
                           ),
                         ),
                       ),

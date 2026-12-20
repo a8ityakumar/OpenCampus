@@ -1215,4 +1215,42 @@ class SupabaseService {
         )
         .subscribe();
   }
+
+  /// Creates an ephemeral Realtime Broadcast channel for typing indicators between two users.
+  RealtimeChannel createTypingChannel({
+    required String userA,
+    required String userB,
+    required void Function(String senderId, bool isTyping) onTyping,
+  }) {
+    final ids = <String>[userA, userB]..sort();
+    final roomName = 'dm-typing-${ids[0]}_${ids[1]}';
+    final channel = _client.channel(
+      roomName,
+      opts: const RealtimeChannelConfig(self: false),
+    );
+    channel
+        .onBroadcast(
+          event: 'typing',
+          callback: (payload) {
+            final sender = payload['user_id']?.toString();
+            final typing = payload['is_typing'] == true;
+            if (sender != null && sender.isNotEmpty) {
+              onTyping(sender, typing);
+            }
+          },
+        )
+        .subscribe();
+    return channel;
+  }
+
+  /// Fetches the app update configuration row from `public.app_config`.
+  Future<Map<String, dynamic>?> fetchAppConfig() async {
+    try {
+      final rows = await _client.from('app_config').select().limit(1);
+      if (rows.isNotEmpty) {
+        return Map<String, dynamic>.from(rows.first);
+      }
+    } catch (_) {}
+    return null;
+  }
 }

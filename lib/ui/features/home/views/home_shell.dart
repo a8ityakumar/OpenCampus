@@ -9,7 +9,9 @@ import '../../../../data/repositories/chat_repository.dart';
 import '../../../../data/repositories/feed_repository.dart';
 import '../../../../data/repositories/profile_repository.dart';
 import '../../../../domain/models/activity_notification.dart';
+import '../../../../domain/models/app_update_config.dart';
 import '../../../../domain/models/post.dart';
+import '../../../core/widgets/app_update_dialog.dart';
 import '../../../core/widgets/floating_pill_dock.dart';
 import '../../../core/widgets/frosted_glass.dart';
 import '../../../core/widgets/user_avatar.dart';
@@ -65,6 +67,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   Timer? _bannerDismissTimer;
   Timer? _presenceTimer;
   ActivityNotification? _activeBanner;
+  AppUpdateConfig? _forceUpdateConfig;
   int _selectedIndex = 0;
   int _previousIndex = 0;
   int _unreadChatsCount = 0;
@@ -110,6 +113,36 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     );
     _startPresenceHeartbeat();
     _refreshUnreadChatsCount();
+    _checkForAppUpdate();
+  }
+
+  Future<void> _checkForAppUpdate() async {
+    final chatRepo = widget.chatRepository;
+    if (chatRepo == null) return;
+    try {
+      final config = await chatRepo.getAppUpdateConfig();
+      if (!mounted || config == null) return;
+      if (config.requiresForceUpdate()) {
+        setState(() => _forceUpdateConfig = config);
+        return;
+      }
+      if (config.hasOptionalUpdate()) {
+        final shouldShow =
+            await AppUpdatePrompt.shouldShowOptional(config.latestVersion);
+        if (!mounted || !shouldShow) return;
+        await showDialog<void>(
+          context: context,
+          barrierDismissible: true,
+          builder: (dialogContext) => AppUpdatePrompt(
+            config: config,
+            isForced: false,
+            onDismissOptional: () => Navigator.of(dialogContext).pop(),
+          ),
+        );
+      }
+    } catch (_) {
+      // Never block app launch when offline or app_config is unavailable.
+    }
   }
 
   Future<void> _refreshUnreadChatsCount() async {
@@ -435,6 +468,13 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                         ),
                       ),
                     ),
+                  ),
+                ),
+              if (_forceUpdateConfig != null)
+                Positioned.fill(
+                  child: AppUpdatePrompt(
+                    config: _forceUpdateConfig!,
+                    isForced: true,
                   ),
                 ),
             ],

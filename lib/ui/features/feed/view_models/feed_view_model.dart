@@ -679,7 +679,14 @@ class FeedViewModel extends ChangeNotifier {
 
     try {
       await _feedRepository.setLiked(postId: post.id, shouldLike: shouldLike);
-    } catch (_) {
+    } catch (error) {
+      final isDuplicateLike = shouldLike &&
+          ((error is PostgrestException && error.code == '23505') ||
+              error.toString().toLowerCase().contains('duplicate key'));
+      if (isDuplicateLike) {
+        // Already liked on the server — keep the like active and show no error.
+        return;
+      }
       _allPosts = _allPosts
           .map((item) => item.id == post.id ? post : item)
           .toList(growable: false);

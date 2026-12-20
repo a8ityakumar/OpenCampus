@@ -47,6 +47,26 @@ jobs:
             rm -rf /tmp/oc_runner
           fi
 
+      - name: Configure permanent Android release signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ]; then
+            echo "ERROR: Missing KEYSTORE_BASE64 / KEYSTORE_PASSWORD / KEY_ALIAS secrets." >&2
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 --decode > android/app/opencampus-release.jks
+          cat > android/key.properties <<EOF
+          storePassword=$KEYSTORE_PASSWORD
+          keyPassword=$KEYSTORE_PASSWORD
+          keyAlias=$KEY_ALIAS
+          storeFile=opencampus-release.jks
+          EOF
+          python3 .github/scripts/configure_android_signing.py
+          python3 .github/scripts/configure_android_installer.py
+
       - name: Install dependencies
         run: flutter pub get
 

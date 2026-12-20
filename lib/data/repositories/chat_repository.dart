@@ -1,6 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../domain/models/app_profile.dart';
+import '../../domain/models/app_update_config.dart';
 import '../../domain/models/direct_message.dart';
 import '../../domain/models/user_presence.dart';
 import '../models/profile_api_model.dart';
@@ -154,6 +155,43 @@ class ChatRepository {
       (record) => onUpdate(DirectMessage.fromJson(record)),
       channelSuffix: channelSuffix,
     );
+  }
+
+  /// Subscribes to ephemeral typing broadcast events between [userA] and [userB].
+  RealtimeChannel watchTyping({
+    required String userA,
+    required String userB,
+    required void Function(String senderId, bool isTyping) onTyping,
+  }) {
+    return _service.createTypingChannel(
+      userA: userA,
+      userB: userB,
+      onTyping: onTyping,
+    );
+  }
+
+  /// Broadcasts a typing state over [channel] without writing to the database.
+  Future<void> sendTyping({
+    required RealtimeChannel channel,
+    required String userId,
+    required bool isTyping,
+  }) async {
+    try {
+      await channel.sendBroadcastMessage(
+        event: 'typing',
+        payload: <String, dynamic>{
+          'user_id': userId,
+          'is_typing': isTyping,
+        },
+      );
+    } catch (_) {}
+  }
+
+  /// Loads update configuration from `public.app_config`, or `null` if unavailable.
+  Future<AppUpdateConfig?> getAppUpdateConfig() async {
+    final row = await _service.fetchAppConfig();
+    if (row == null) return null;
+    return AppUpdateConfig.fromJson(row);
   }
 
   /// Removes a previously created Realtime channel.
