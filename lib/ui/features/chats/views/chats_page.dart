@@ -61,6 +61,7 @@ class ChatsPage extends StatefulWidget {
 
 class _ChatsPageState extends State<ChatsPage> {
   final TextEditingController _searchController = TextEditingController();
+  StreamSubscription<AuthState>? _authSub;
   Timer? _searchDebounce;
   RealtimeChannel? _insertChannel;
   RealtimeChannel? _updateChannel;
@@ -69,6 +70,8 @@ class _ChatsPageState extends State<ChatsPage> {
   final Map<String, Timer> _typingTimers = <String, Timer>{};
   final Set<String> _typingPeerIds = <String>{};
   String? _subscribedUserId;
+  String? _loadedUserId;
+  int _loadEpoch = 0;
 
   List<ChatConversationSummary> _conversations =
       const <ChatConversationSummary>[];
@@ -83,15 +86,45 @@ class _ChatsPageState extends State<ChatsPage> {
   @override
   void initState() {
     super.initState();
+    _loadedUserId = _myId;
+    _authSub = widget.authRepository.authChanges.listen((_) {
+      _handleAuthChanged();
+    });
     _loadInbox();
   }
 
   @override
   void dispose() {
+    _authSub?.cancel();
     _searchDebounce?.cancel();
     _searchController.dispose();
     _removeSubscriptions();
     super.dispose();
+  }
+
+  void _handleAuthChanged() {
+    final nextUserId = _myId;
+    if (nextUserId == _loadedUserId) return;
+    _resetForUserChange(nextUserId);
+    unawaited(_loadInbox());
+  }
+
+  void _resetForUserChange(String? nextUserId) {
+    _loadedUserId = nextUserId;
+    _loadEpoch += 1;
+    _searchDebounce?.cancel();
+    _removeSubscriptions();
+    _conversations = const <ChatConversationSummary>[];
+    _suggestedProfiles = const <AppProfile>[];
+    _searchProfiles = const <AppProfile>[];
+    _query = '';
+    _searchController.clear();
+    _isSearching = false;
+    _isLoading = nextUserId != null;
+    if (mounted) {
+      setState(() {});
+    }
+    _emitUnreadCount(const <ChatConversationSummary>[]);
   }
 
   void _emitUnreadCount(List<ChatConversationSummary> list) {
@@ -161,6 +194,11 @@ class _ChatsPageState extends State<ChatsPage> {
 
   Future<void> _loadInbox({bool silent = false}) async {
     final myId = _myId;
+    if (myId != _loadedUserId) {
+      _resetForUserChange(myId);
+      silent = false;
+    }
+    final epoch = ++_loadEpoch;
     _syncSubscriptions(myId);
 
     if (myId == null) {
@@ -184,7 +222,7 @@ class _ChatsPageState extends State<ChatsPage> {
         widget.chatRepository.getConversations(myId),
         widget.profileRepository.getAllProfiles(limit: 25),
       ]);
-      if (!mounted) return;
+      if (!mounted || epoch != _loadEpoch || _myId != myId) return;
       final conversations = results[0] as List<ChatConversationSummary>;
       final allProfiles = results[1] as List<AppProfile>;
       final peerIds = conversations.map((c) => c.peer.id).toSet();
@@ -200,7 +238,7 @@ class _ChatsPageState extends State<ChatsPage> {
       _syncTypingChannels(myId, conversations);
       _emitUnreadCount(conversations);
     } catch (_) {
-      if (mounted) {
+      if (mounted && epoch == _loadEpoch && _myId == myId) {
         setState(() => _isLoading = false);
       }
     }

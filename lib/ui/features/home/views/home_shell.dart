@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../data/repositories/account_repository.dart';
 import '../../../../data/repositories/auth_repository.dart';
@@ -63,11 +64,14 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   late final FeedViewModel _feedViewModel;
+  StreamSubscription<AuthState>? _authSub;
   StreamSubscription<ActivityNotification>? _notificationSub;
   Timer? _bannerDismissTimer;
   Timer? _presenceTimer;
   ActivityNotification? _activeBanner;
   AppUpdateConfig? _forceUpdateConfig;
+  String? _activeUserId;
+  int _unreadEpoch = 0;
   int _selectedIndex = 0;
   int _previousIndex = 0;
   int _unreadChatsCount = 0;
@@ -102,6 +106,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _activeUserId = widget.authRepository.currentUser?.id;
+    _authSub = widget.authRepository.authChanges.listen((_) {
+      _handleAuthChanged();
+    });
     _feedViewModel = FeedViewModel(
       feedRepository: widget.feedRepository,
       authRepository: widget.authRepository,
@@ -114,6 +122,29 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     _startPresenceHeartbeat();
     _refreshUnreadChatsCount();
     _checkForAppUpdate();
+  }
+
+  void _handleAuthChanged() {
+    final nextUserId = widget.authRepository.currentUser?.id;
+    if (nextUserId == _activeUserId) return;
+    _activeUserId = nextUserId;
+    _unreadEpoch += 1;
+    _bannerDismissTimer?.cancel();
+    if (mounted) {
+      setState(() {
+        _activeBanner = null;
+        _unreadChatsCount = 0;
+      });
+    } else {
+      _activeBanner = null;
+      _unreadChatsCount = 0;
+    }
+    if (nextUserId == null) {
+      _stopPresenceHeartbeat();
+    } else {
+      _startPresenceHeartbeat();
+      _refreshUnreadChatsCount();
+    }
   }
 
   Future<void> _checkForAppUpdate() async {
@@ -148,10 +179,20 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   Future<void> _refreshUnreadChatsCount() async {
     final chatRepo = widget.chatRepository;
     final myId = widget.authRepository.currentUser?.id;
-    if (chatRepo == null || myId == null) return;
+    final epoch = ++_unreadEpoch;
+    if (chatRepo == null || myId == null) {
+      if (mounted && _unreadChatsCount != 0) {
+        setState(() => _unreadChatsCount = 0);
+      }
+      return;
+    }
     try {
       final convos = await chatRepo.getConversations(myId);
-      if (!mounted) return;
+      if (!mounted ||
+          epoch != _unreadEpoch ||
+          widget.authRepository.currentUser?.id != myId) {
+        return;
+      }
       final total = convos.fold<int>(
         0,
         (sum, c) => sum + (c.hasUnread ? c.unreadCount : 0),
@@ -253,6 +294,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _authSub?.cancel();
     _stopPresenceHeartbeat();
     _bannerDismissTimer?.cancel();
     _notificationSub?.cancel();

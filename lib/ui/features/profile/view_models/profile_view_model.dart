@@ -31,6 +31,8 @@ class ProfileViewModel extends ChangeNotifier {
 
   AppProfile? _profile;
   UserPresence? _presence;
+  String? _loadedUserId;
+  int _loadEpoch = 0;
   List<Post> _myPosts = const <Post>[];
   List<Post> _savedPosts = const <Post>[];
   int _followerCount = 0;
@@ -96,13 +98,27 @@ class ProfileViewModel extends ChangeNotifier {
   /// Loads the current user's profile, follow counts, uploads, and saved posts.
   Future<void> load() async {
     final user = _authRepository.currentUser;
-    if (user == null) {
+    final nextUserId = user?.id;
+    final epoch = ++_loadEpoch;
+
+    if (nextUserId != _loadedUserId) {
+      _loadedUserId = nextUserId;
       _profile = null;
       _presence = null;
       _myPosts = const <Post>[];
       _savedPosts = const <Post>[];
       _followerCount = 0;
       _followingCount = 0;
+      _pendingAvatarBytes = null;
+      _pendingAvatarFileName = null;
+      _pendingBannerBytes = null;
+      _pendingBannerFileName = null;
+      _clearBanner = false;
+      _errorMessage = null;
+      _successMessage = null;
+    }
+
+    if (user == null) {
       _isLoading = false;
       notifyListeners();
       return;
@@ -119,6 +135,9 @@ class ProfileViewModel extends ChangeNotifier {
         _feedRepository.getBookmarkedPosts(),
         _profileRepository.getFollowCounts(user.id),
       ]);
+      if (epoch != _loadEpoch || _authRepository.currentUser?.id != user.id) {
+        return;
+      }
 
       _profile = (results[0] as AppProfile?) ??
           AppProfile(
@@ -128,19 +147,29 @@ class ProfileViewModel extends ChangeNotifier {
       _myPosts = results[1] as List<Post>;
       _savedPosts = results[2] as List<Post>;
       try {
-        _presence = await _profileRepository.getUserPresence(
+        final presence = await _profileRepository.getUserPresence(
           user.id,
           allowHiddenForOwner: true,
         );
+        if (epoch == _loadEpoch && _authRepository.currentUser?.id == user.id) {
+          _presence = presence;
+        }
       } catch (_) {}
+      if (epoch != _loadEpoch || _authRepository.currentUser?.id != user.id) {
+        return;
+      }
       final counts = results[3] as ({int followers, int following});
       _followerCount = counts.followers;
       _followingCount = counts.following;
     } catch (_) {
-      _errorMessage = 'Could not load profile.';
+      if (epoch == _loadEpoch) {
+        _errorMessage = 'Could not load profile.';
+      }
     } finally {
-      _isLoading = false;
-      notifyListeners();
+      if (epoch == _loadEpoch) {
+        _isLoading = false;
+        notifyListeners();
+      }
     }
   }
 

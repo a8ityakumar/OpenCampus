@@ -79,6 +79,7 @@ class _AppUpdatePromptState extends State<AppUpdatePrompt>
   String? _downloadedPath;
   String? _errorText;
   bool _pendingInstallAfterPermission = false;
+  bool _checkingResumeInstall = false;
 
   @override
   void initState() {
@@ -96,10 +97,46 @@ class _AppUpdatePromptState extends State<AppUpdatePrompt>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed &&
-        _pendingInstallAfterPermission &&
-        _downloadedPath != null) {
-      _pendingInstallAfterPermission = false;
-      _launchInstall();
+        _downloadedPath != null &&
+        (_pendingInstallAfterPermission ||
+            _phase == _UpdatePhase.needsPermission)) {
+      _checkPermissionAndInstallOnResume();
+    }
+  }
+
+  Future<void> _checkPermissionAndInstallOnResume() async {
+    if (_checkingResumeInstall) return;
+    final path = _downloadedPath;
+    if (path == null) return;
+    _checkingResumeInstall = true;
+    try {
+      // Android can take a few hundred ms after returning from Settings
+      // before canRequestPackageInstalls() reflects the new toggle state.
+      var allowed = await _updater.canInstallPackages();
+      const delays = <Duration>[
+        Duration(milliseconds: 400),
+        Duration(milliseconds: 800),
+      ];
+      for (final delay in delays) {
+        if (allowed || !mounted) break;
+        await Future<void>.delayed(delay);
+        if (!mounted) return;
+        allowed = await _updater.canInstallPackages();
+      }
+      if (!mounted) return;
+      if (allowed) {
+        _pendingInstallAfterPermission = false;
+        await _launchInstall(fromResume: true);
+      } else {
+        // Keep downloaded APK and permission flag intact without bouncing
+        // the user back into Settings unexpectedly.
+        setState(() {
+          _phase = _UpdatePhase.needsPermission;
+          _pendingInstallAfterPermission = true;
+        });
+      }
+    } finally {
+      _checkingResumeInstall = false;
     }
   }
 
@@ -152,7 +189,7 @@ class _AppUpdatePromptState extends State<AppUpdatePrompt>
     }
   }
 
-  Future<void> _launchInstall() async {
+  Future<void> _launchInstall({bool fromResume = false}) async {
     final path = _downloadedPath;
     if (path == null) return;
     final allowed = await _updater.canInstallPackages();
@@ -162,9 +199,17 @@ class _AppUpdatePromptState extends State<AppUpdatePrompt>
         _phase = _UpdatePhase.needsPermission;
         _pendingInstallAfterPermission = true;
       });
-      await _updater.openInstallPermissionSettings();
+      if (!fromResume) {
+        await _updater.openInstallPermissionSettings();
+      }
       return;
     }
+    if (!mounted) return;
+    setState(() {
+      _pendingInstallAfterPermission = false;
+      _phase = _UpdatePhase.readyToInstall;
+      _errorText = null;
+    });
     try {
       await _updater.installApk(path);
     } catch (_) {

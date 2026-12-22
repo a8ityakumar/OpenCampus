@@ -36,6 +36,8 @@ class FeedViewModel extends ChangeNotifier {
   RealtimeChannel? _followChannel;
   RealtimeChannel? _notificationChannel;
   String? _subscribedNotificationUserId;
+  String? _lastAuthUserId;
+  int _refreshEpoch = 0;
   final StreamController<ActivityNotification> _liveNotificationController =
       StreamController<ActivityNotification>.broadcast();
   final Set<String> _popupShownIds = <String>{};
@@ -219,8 +221,9 @@ class FeedViewModel extends ChangeNotifier {
 
   /// Starts listening to auth and database updates and performs initial load.
   Future<void> initialize() async {
+    _lastAuthUserId = currentUserId;
     _authSub ??= _authRepository.authChanges.listen((_) {
-      refresh();
+      _handleAuthChanged();
     });
     _feedChannel ??= _feedRepository.watchFeedChanges(() {
       refresh(silent: true);
@@ -229,6 +232,40 @@ class FeedViewModel extends ChangeNotifier {
       refreshFollowing();
     });
     await refresh();
+  }
+
+  void _handleAuthChanged() {
+    final nextUserId = currentUserId;
+    if (nextUserId != _lastAuthUserId) {
+      _resetForUserChange(nextUserId);
+    }
+    unawaited(refresh());
+  }
+
+  void _resetForUserChange(String? nextUserId) {
+    _lastAuthUserId = nextUserId;
+    _refreshEpoch += 1;
+    _searchDebounce?.cancel();
+    _currentProfile = null;
+    _allPosts = const <Post>[];
+    _notifications = const <ActivityNotification>[];
+    _unreadNotificationCount = 0;
+    _hasMoreNotifications = false;
+    _isLoadingMoreNotifications = false;
+    _followingIds = const <String>{};
+    _followingOnly = false;
+    _serverSearchPosts = const <Post>[];
+    _serverSearchProfiles = const <AppProfile>[];
+    _lastServerSearchQuery = '';
+    _isSearchingServer = false;
+    _hasMorePosts = true;
+    _isLoadingMore = false;
+    _isLoading = true;
+    _errorMessage = null;
+    _popupShownIds.clear();
+    _hasSeededPopupIds = false;
+    unawaited(_syncNotificationSubscription(nextUserId));
+    notifyListeners();
   }
 
   /// Toggles between all posts and followed creators only.
@@ -344,6 +381,13 @@ class FeedViewModel extends ChangeNotifier {
 
   /// Fetches first page of posts, follow graph, and notifications from Supabase.
   Future<void> refresh({bool silent = false}) async {
+    final userId = currentUserId;
+    if (userId != _lastAuthUserId) {
+      _resetForUserChange(userId);
+      silent = false;
+    }
+    final epoch = ++_refreshEpoch;
+
     if (!silent) {
       _isLoading = true;
       _errorMessage = null;
@@ -355,9 +399,9 @@ class FeedViewModel extends ChangeNotifier {
         offset: 0,
         limit: FeedRepository.defaultPageSize,
       );
-      final userId = currentUserId;
       final profileRepo = _profileRepository;
       await _syncNotificationSubscription(userId);
+      if (epoch != _refreshEpoch || currentUserId != userId) return;
       if (userId != null && profileRepo != null) {
         final results = await Future.wait<dynamic>(<Future<dynamic>>[
           postsFuture,
@@ -366,6 +410,7 @@ class FeedViewModel extends ChangeNotifier {
           profileRepo.getProfile(userId),
           _feedRepository.getUnreadNotificationCount(),
         ]);
+        if (epoch != _refreshEpoch || currentUserId != userId) return;
         final firstPage = results[0] as List<Post>;
         _allPosts = _sortPosts(firstPage);
         _hasMorePosts = firstPage.length >= FeedRepository.defaultPageSize;
@@ -385,6 +430,7 @@ class FeedViewModel extends ChangeNotifier {
         }
       } else {
         final firstPage = await postsFuture;
+        if (epoch != _refreshEpoch || currentUserId != userId) return;
         _allPosts = _sortPosts(firstPage);
         _hasMorePosts = firstPage.length >= FeedRepository.defaultPageSize;
         _followingIds = const <String>{};
@@ -395,13 +441,16 @@ class FeedViewModel extends ChangeNotifier {
       }
       _errorMessage = null;
     } catch (error) {
+      if (epoch != _refreshEpoch || currentUserId != userId) return;
       _errorMessage = AppErrorMapper.friendly(
         error,
         fallback: 'Could not load feed. Pull down to retry.',
       );
     } finally {
-      _isLoading = false;
-      notifyListeners();
+      if (epoch == _refreshEpoch) {
+        _isLoading = false;
+        notifyListeners();
+      }
     }
   }
 
