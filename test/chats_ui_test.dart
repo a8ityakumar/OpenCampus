@@ -69,7 +69,10 @@ class _FakeProfileRepository extends Fake implements ProfileRepository {
       );
 
   @override
-  Future<List<AppProfile>> getAllProfiles({int limit = 100}) async =>
+  Future<List<AppProfile>> getAllProfiles({
+    int offset = 0,
+    int limit = 50,
+  }) async =>
       const <AppProfile>[
         AppProfile(
           id: 'u2',
@@ -81,6 +84,7 @@ class _FakeProfileRepository extends Fake implements ProfileRepository {
   @override
   Future<List<AppProfile>> searchProfiles({
     required String query,
+    int offset = 0,
     int limit = 25,
   }) async =>
       const <AppProfile>[

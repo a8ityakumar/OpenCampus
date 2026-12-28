@@ -62,7 +62,10 @@ class _FakeProfileRepository extends Fake implements ProfileRepository {
       userId == 'u2' ? _riya : _me;
 
   @override
-  Future<List<AppProfile>> getAllProfiles({int limit = 100}) async =>
+  Future<List<AppProfile>> getAllProfiles({
+    int offset = 0,
+    int limit = 50,
+  }) async =>
       const <AppProfile>[_me, _riya];
 }
 
@@ -85,7 +88,11 @@ class _FakeFeedRepository extends Fake implements FeedRepository {
       offset > 0 ? const <Post>[] : _posts;
 
   @override
-  Future<List<Post>> getBookmarkedPosts() async => const <Post>[];
+  Future<List<Post>> getBookmarkedPosts({
+    int offset = 0,
+    int limit = FeedRepository.defaultPageSize,
+  }) async =>
+      const <Post>[];
 
   @override
   Future<List<ActivityNotification>> getNotifications({

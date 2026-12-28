@@ -250,10 +250,12 @@ class FrostedGlassCircleButton extends StatelessWidget {
               backgroundOpacity: translucentOverlay ? 0.34 : null,
               showBorder: !translucentOverlay,
               showShadow: !translucentOverlay,
-              onTap: () {
-                AppHaptics.selection();
-                onPressed();
-              },
+              onTap: onPressed == null
+                  ? null
+                  : () {
+                      AppHaptics.selection();
+                      onPressed!();
+                    },
               child: SizedBox(
                 width: size,
                 height: size,

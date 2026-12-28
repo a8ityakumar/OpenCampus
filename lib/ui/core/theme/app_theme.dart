@@ -94,8 +94,8 @@ abstract final class AppTheme {
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: <TargetPlatform, PageTransitionsBuilder>{
           TargetPlatform.android: _SmoothSlideFadePageTransitionsBuilder(),
-          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
-          TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.iOS: _SmoothSlideFadePageTransitionsBuilder(),
+          TargetPlatform.macOS: _SmoothSlideFadePageTransitionsBuilder(),
           TargetPlatform.linux: _SmoothSlideFadePageTransitionsBuilder(),
           TargetPlatform.windows: _SmoothSlideFadePageTransitionsBuilder(),
           TargetPlatform.fuchsia: _SmoothSlideFadePageTransitionsBuilder(),

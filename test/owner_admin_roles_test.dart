@@ -19,7 +19,10 @@ class _FakeProfileRepository extends Fake implements ProfileRepository {
   bool? lastAssignedVerified;
 
   @override
-  Future<List<AppProfile>> getAllProfiles({int limit = 100}) async {
+  Future<List<AppProfile>> getAllProfiles({
+    int offset = 0,
+    int limit = 50,
+  }) async {
     return _members;
   }
 
