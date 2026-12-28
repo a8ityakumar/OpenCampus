@@ -527,7 +527,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   }
 }
 
-class _SlidingTabStack extends StatelessWidget {
+class _SlidingTabStack extends StatefulWidget {
   const _SlidingTabStack({
     required this.index,
     required this.previousIndex,
@@ -541,97 +541,112 @@ class _SlidingTabStack extends StatelessWidget {
   final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) {
-    final movingForward = index >= previousIndex;
-    return ClipRect(
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          for (var i = 0; i < children.length; i++)
-            _SlidingTabItem(
-              active: i == index,
-              offset: i == index
-                  ? Offset.zero
-                  : Offset(
-                      i < index
-                          ? -1.0
-                          : (i == previousIndex && !movingForward
-                              ? 1.0
-                              : (i > index ? 1.0 : -1.0)),
-                      0,
-                    ),
-              duration: duration,
-              child: children[i],
-            ),
-        ],
-      ),
-    );
-  }
+  State<_SlidingTabStack> createState() => _SlidingTabStackState();
 }
 
-class _SlidingTabItem extends StatefulWidget {
-  const _SlidingTabItem({
-    required this.active,
-    required this.offset,
-    required this.duration,
-    required this.child,
-  });
-
-  final bool active;
-  final Offset offset;
-  final Duration duration;
-  final Widget child;
-
-  @override
-  State<_SlidingTabItem> createState() => _SlidingTabItemState();
-}
-
-class _SlidingTabItemState extends State<_SlidingTabItem> {
-  late bool _offstage;
+class _SlidingTabStackState extends State<_SlidingTabStack>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final CurvedAnimation _curved;
+  int? _outgoingIndex;
+  bool _movingForward = true;
 
   @override
   void initState() {
     super.initState();
-    _offstage = !widget.active;
+    _controller = AnimationController(
+      vsync: this,
+      duration: widget.duration,
+      value: 1.0,
+    )..addStatusListener((status) {
+        if (status == AnimationStatus.completed &&
+            _outgoingIndex != null &&
+            mounted) {
+          setState(() => _outgoingIndex = null);
+        }
+      });
+    _curved = CurvedAnimation(
+      parent: _controller,
+      curve: Curves.easeOutCubic,
+    );
   }
 
   @override
-  void didUpdateWidget(covariant _SlidingTabItem oldWidget) {
+  void didUpdateWidget(covariant _SlidingTabStack oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.active && _offstage) {
-      _offstage = false;
-    } else if (!widget.active && widget.duration == Duration.zero) {
-      _offstage = true;
+    if (_controller.duration != widget.duration) {
+      _controller.duration = widget.duration;
     }
+    if (widget.index != oldWidget.index) {
+      _movingForward = widget.index >= oldWidget.index;
+      if (widget.duration == Duration.zero) {
+        _outgoingIndex = null;
+        _controller.value = 1.0;
+      } else {
+        _outgoingIndex = oldWidget.index;
+        _controller.forward(from: 0.0);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _curved.dispose();
+    _controller.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final bg = isDark ? Colors.black : theme.scaffoldBackgroundColor;
+    final bg = theme.brightness == Brightness.dark
+        ? Colors.black
+        : theme.scaffoldBackgroundColor;
+    final incomingIndex = widget.index;
+    final outgoingIndex = _outgoingIndex;
+    final isAnimating = outgoingIndex != null && _controller.isAnimating;
 
-    return Offstage(
-      offstage: _offstage,
-      child: IgnorePointer(
-        ignoring: !widget.active,
-        child: AnimatedSlide(
-          offset: widget.offset,
-          duration: widget.duration,
-          curve: Curves.easeOutCubic,
-          onEnd: () {
-            if (!widget.active && mounted && !_offstage) {
-              setState(() => _offstage = true);
-            }
-          },
-          child: ColoredBox(
-            color: bg,
-            child: TickerMode(
-              enabled: widget.active,
-              child: widget.child,
-            ),
-          ),
-        ),
+    return ClipRect(
+      child: AnimatedBuilder(
+        animation: _curved,
+        builder: (context, _) {
+          final t = _curved.value;
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              for (var i = 0; i < widget.children.length; i++)
+                Offstage(
+                  key: ValueKey<int>(i),
+                  offstage: !(i == incomingIndex ||
+                      (isAnimating && i == outgoingIndex)),
+                  child: IgnorePointer(
+                    ignoring: i != incomingIndex,
+                    child: FractionalTranslation(
+                      translation: i == incomingIndex
+                          ? Offset(
+                              isAnimating
+                                  ? (_movingForward ? 1.0 - t : -(1.0 - t))
+                                  : 0.0,
+                              0.0,
+                            )
+                          : (isAnimating && i == outgoingIndex
+                              ? Offset(_movingForward ? -t : t, 0.0)
+                              : Offset.zero),
+                      child: RepaintBoundary(
+                        child: ColoredBox(
+                          color: bg,
+                          child: TickerMode(
+                            enabled: i == incomingIndex,
+                            child: widget.children[i],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          );
+        },
       ),
     );
   }
