@@ -206,13 +206,17 @@ class SupabaseService {
   }
 
   /// Fetches directory profiles ordered by most recently updated.
-  Future<List<Map<String, dynamic>>> fetchAllProfiles({int limit = 100}) {
+  Future<List<Map<String, dynamic>>> fetchAllProfiles({
+    int offset = 0,
+    int limit = 50,
+  }) {
+    final end = offset + limit - 1;
     return _withSchemaFallback(
       (ext) => _client
           .from('profiles')
           .select(ext ? _profileColumns : _legacyProfileColumns)
           .order('updated_at', ascending: false)
-          .limit(limit),
+          .range(offset, end),
     );
   }
 
@@ -336,12 +340,32 @@ class SupabaseService {
   }
 
   /// Queries paginated posts with embedded author profiles, likes, bookmarks, and comment counts.
+  /// Fetches a page of feed posts, using the server-side Redis cache Edge
+  /// Function (`cached-read`) for public page 1 when available.
   Future<List<Map<String, dynamic>>> fetchPosts({
     String? mediaKindFilter,
     String? authorIdFilter,
     int offset = 0,
     int limit = 20,
-  }) {
+  }) async {
+    final isPublicFirstPage = offset == 0 &&
+        limit == 20 &&
+        (authorIdFilter == null || authorIdFilter.isEmpty);
+    if (isPublicFirstPage) {
+      final cached = await _invokeCachedRead(<String, dynamic>{
+        'resource': 'feed',
+        if (mediaKindFilter != null && mediaKindFilter.isNotEmpty)
+          'media_kind': mediaKindFilter,
+      });
+      final rows = cached?['data'];
+      if (rows is List) {
+        return rows
+            .whereType<Map>()
+            .map((r) => Map<String, dynamic>.from(r))
+            .toList(growable: false);
+      }
+    }
+
     final end = offset + limit - 1;
     return _withSchemaFallback((ext) {
       var query = _client
@@ -379,12 +403,14 @@ class SupabaseService {
   /// Searches directory profiles server-side by username, display name, or campus tag.
   Future<List<Map<String, dynamic>>> searchProfilesServer({
     required String query,
+    int offset = 0,
     int limit = 25,
   }) {
     final safe = _sanitizeFilterTerm(query);
     if (safe.isEmpty) {
-      return fetchAllProfiles(limit: limit);
+      return fetchAllProfiles(offset: offset, limit: limit);
     }
+    final end = offset + limit - 1;
     return _withSchemaFallback(
       (ext) => _client
           .from('profiles')
@@ -393,7 +419,7 @@ class SupabaseService {
             'username.ilike.%$safe%,display_name.ilike.%$safe%,campus_tag.ilike.%$safe%',
           )
           .order('updated_at', ascending: false)
-          .limit(limit),
+          .range(offset, end),
     );
   }
 
@@ -411,7 +437,7 @@ class SupabaseService {
     final authorIds = matchingProfiles
         .map((row) => row['id'])
         .whereType<String>()
-        .where((id) => id.isNotEmpty)
+        .where(_isValidUuid)
         .toList(growable: false);
 
     final orParts = <String>[
@@ -437,23 +463,38 @@ class SupabaseService {
     });
   }
 
+  static final RegExp _uuidRegex = RegExp(
+    r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+  );
+
+  static bool _isValidUuid(String value) => _uuidRegex.hasMatch(value.trim());
+
+  /// Sanitizes user search text against PostgREST filter injection and
+  /// unbounded wildcard (`%`, `*`) patterns before interpolating into `.or()`.
   static String _sanitizeFilterTerm(String raw) {
-    return raw
+    final cleaned = raw
         .trim()
-        .replaceAll(RegExp(r'[,()\\"\x27]'), ' ')
+        .replaceAll(RegExp(r'[,()\\"\x27%;:*]'), ' ')
         .replaceAll(RegExp(r'\s+'), ' ')
         .trim();
+    return cleaned.length > 80 ? cleaned.substring(0, 80) : cleaned;
   }
 
   /// Queries posts bookmarked by [userId].
-  Future<List<Map<String, dynamic>>> fetchBookmarkedPosts(String userId) {
+  Future<List<Map<String, dynamic>>> fetchBookmarkedPosts(
+    String userId, {
+    int offset = 0,
+    int limit = 20,
+  }) {
+    final end = offset + limit - 1;
     return _withSchemaFallback((ext) async {
       final postSelect = _buildPostSelect(includeExtended: ext);
       final rows = await _client
           .from('post_bookmarks')
           .select('post_id, posts!post_bookmarks_post_id_fkey($postSelect)')
           .eq('user_id', userId)
-          .order('created_at', ascending: false);
+          .order('created_at', ascending: false)
+          .range(offset, end);
 
       final posts = <Map<String, dynamic>>[];
       for (final row in rows) {
@@ -782,7 +823,12 @@ class SupabaseService {
   }
 
   /// Fetches comments for [postId] ordered oldest-first.
-  Future<List<Map<String, dynamic>>> fetchComments(String postId) {
+  Future<List<Map<String, dynamic>>> fetchComments(
+    String postId, {
+    int offset = 0,
+    int limit = 30,
+  }) {
+    final end = offset + limit - 1;
     return _withSchemaFallback((ext) {
       final profileCols = ext ? _profileColumns : _legacyProfileColumns;
       return _client
@@ -796,7 +842,8 @@ class SupabaseService {
             profiles!comments_author_id_fkey($profileCols)
           ''')
           .eq('post_id', postId)
-          .order('created_at', ascending: true);
+          .order('created_at', ascending: true)
+          .range(offset, end);
     });
   }
 
@@ -1086,11 +1133,25 @@ class SupabaseService {
         .maybeSingle();
   }
 
+  /// Fetches presence rows for multiple [userIds] in a single batched query
+  /// (avoids N+1 requests when hydrating the Chats inbox).
+  Future<List<Map<String, dynamic>>> fetchUserPresencesByIds(
+    List<String> userIds,
+  ) async {
+    if (userIds.isEmpty) return const <Map<String, dynamic>>[];
+    final rows = await _client
+        .from('user_presence')
+        .select('user_id, last_seen_at, show_presence')
+        .inFilter('user_id', userIds);
+    return List<Map<String, dynamic>>.from(rows);
+  }
+
   /// Fetches recent direct messages involving [userId] ordered newest-first.
   Future<List<Map<String, dynamic>>> fetchDirectMessagesForUser(
     String userId, {
     int limit = 200,
   }) async {
+    if (!_isValidUuid(userId)) return const <Map<String, dynamic>>[];
     final rows = await _client
         .from('direct_messages')
         .select('id, sender_id, recipient_id, body, created_at, read_at')
@@ -1106,6 +1167,9 @@ class SupabaseService {
     required String peerId,
     int limit = 100,
   }) async {
+    if (!_isValidUuid(userId) || !_isValidUuid(peerId)) {
+      return const <Map<String, dynamic>>[];
+    }
     final rows = await _client
         .from('direct_messages')
         .select('id, sender_id, recipient_id, body, created_at, read_at')
@@ -1243,8 +1307,45 @@ class SupabaseService {
     return channel;
   }
 
-  /// Fetches the app update configuration row from `public.app_config`.
+  /// Invokes the `cached-read` Edge Function (Upstash Redis) with a short
+  /// timeout, returning `null` so callers transparently fall back to Postgres.
+  Future<Map<String, dynamic>?> _invokeCachedRead(
+    Map<String, dynamic> body,
+  ) async {
+    try {
+      final res = await _client.functions
+          .invoke('cached-read', body: body)
+          .timeout(const Duration(seconds: 3));
+      if (res.status < 200 || res.status >= 300) return null;
+      final data = res.data;
+      if (data is Map) {
+        return Map<String, dynamic>.from(data);
+      }
+    } catch (_) {
+      // Edge Function not deployed yet, offline, or test fake: fall back silently.
+    }
+    return null;
+  }
+
+  /// Best-effort invalidation of the server-side Redis public feed cache.
+  Future<void> invalidateFeedCache() async {
+    if (_client.auth.currentSession == null) return;
+    await _invokeCachedRead(<String, dynamic>{
+      'action': 'invalidate',
+      'resource': 'feed',
+    });
+  }
+
+  /// Fetches the app update configuration row from Redis cache (via `cached-read`)
+  /// with automatic fallback to `public.app_config`.
   Future<Map<String, dynamic>?> fetchAppConfig() async {
+    final cached = await _invokeCachedRead(
+      const <String, dynamic>{'resource': 'app_config'},
+    );
+    final cachedRow = cached?['data'];
+    if (cachedRow is Map) {
+      return Map<String, dynamic>.from(cachedRow);
+    }
     try {
       final rows = await _client.from('app_config').select().limit(1);
       if (rows.isNotEmpty) {

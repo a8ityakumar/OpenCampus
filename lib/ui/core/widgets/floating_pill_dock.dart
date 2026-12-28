@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/utils/app_haptics.dart';
 import 'frosted_glass.dart';
 
 /// Destination descriptor for a tab inside [FloatingPillDock].
@@ -76,11 +77,19 @@ class FloatingPillDock extends StatelessWidget {
                   _DockIconButton(
                     destination: destinations[i],
                     selected: i == selectedIndex,
-                    onTap: () => onSelect(i),
+                    onTap: () {
+                      AppHaptics.selection();
+                      onSelect(i);
+                    },
                   ),
                 ],
                 const SizedBox(width: 8),
-                _DockCreateButton(onTap: onCreateTap),
+                _DockCreateButton(
+                  onTap: () {
+                    AppHaptics.impact();
+                    onCreateTap();
+                  },
+                ),
               ],
             ),
           ),

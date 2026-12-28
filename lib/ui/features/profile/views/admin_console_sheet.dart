@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -49,6 +51,8 @@ class AdminConsoleSheet extends StatefulWidget {
 
 class _AdminConsoleSheetState extends State<AdminConsoleSheet> {
   final TextEditingController _searchController = TextEditingController();
+  Timer? _searchDebounce;
+  String _debouncedQuery = '';
   List<AppProfile> _profiles = const <AppProfile>[];
   final Set<String> _busyUserIds = <String>{};
   bool _isLoading = true;
@@ -62,8 +66,24 @@ class _AdminConsoleSheetState extends State<AdminConsoleSheet> {
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _searchController.dispose();
     super.dispose();
+  }
+
+  void _onSearchChanged(String raw) {
+    _searchDebounce?.cancel();
+    final normalized = raw.trim().toLowerCase();
+    if (normalized.isEmpty) {
+      if (_debouncedQuery.isNotEmpty) {
+        setState(() => _debouncedQuery = '');
+      }
+      return;
+    }
+    _searchDebounce = Timer(const Duration(milliseconds: 300), () {
+      if (!mounted || _debouncedQuery == normalized) return;
+      setState(() => _debouncedQuery = normalized);
+    });
   }
 
   Future<void> _loadDirectory() async {
@@ -156,7 +176,7 @@ class _AdminConsoleSheetState extends State<AdminConsoleSheet> {
   }
 
   List<AppProfile> _filteredProfiles() {
-    final query = _searchController.text.trim().toLowerCase();
+    final query = _debouncedQuery;
     if (query.isEmpty) return _profiles;
     return _profiles.where((profile) {
       final text = <String>[
@@ -239,7 +259,7 @@ class _AdminConsoleSheetState extends State<AdminConsoleSheet> {
                   const SizedBox(height: 12),
                   TextField(
                     controller: _searchController,
-                    onChanged: (_) => setState(() {}),
+                    onChanged: _onSearchChanged,
                     decoration: const InputDecoration(
                       prefixIcon: Icon(Icons.search_rounded),
                       hintText: 'Search by name, @username, or campus...',

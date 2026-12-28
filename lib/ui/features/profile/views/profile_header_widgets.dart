@@ -8,6 +8,7 @@ import '../../../core/utils/count_formatter.dart';
 import '../../../../core/utils/safe_url_launcher.dart';
 import '../../../../core/utils/media_url_helper.dart';
 import '../../../core/widgets/frosted_glass.dart';
+import '../../../core/widgets/lazy_network_image.dart';
 import '../../../core/widgets/role_badge.dart';
 import '../../../core/widgets/user_avatar.dart';
 
@@ -116,12 +117,13 @@ class ProfileBannerHeader extends StatelessWidget {
                       fit: StackFit.expand,
                       children: [
                         if (hasBanner)
-                          Image.network(
-                            MediaUrlHelper.thumbnailUrl(
+                          LazyNetworkImage(
+                            url: MediaUrlHelper.thumbnailUrl(
                               profile.bannerUrl!.trim(),
                               width: 1080,
                             ),
                             fit: BoxFit.cover,
+                            placeholder: _BannerFallbackSurface(isDark: isDark),
                             errorBuilder: (_, __, ___) =>
                                 _BannerFallbackSurface(isDark: isDark),
                           )
@@ -1156,9 +1158,10 @@ class MediaMosaicGrid extends StatelessWidget {
                 ? Stack(
                     fit: StackFit.expand,
                     children: [
-                      Image.network(
-                        previewUrl,
+                      LazyNetworkImage(
+                        url: previewUrl,
                         fit: BoxFit.cover,
+                        cacheWidth: 480,
                         errorBuilder: (_, __, ___) => _FileMosaicBody(
                           icon: _iconFor(post.mediaKind),
                           title: title,

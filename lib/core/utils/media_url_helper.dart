@@ -113,7 +113,7 @@ abstract final class MediaUrlHelper {
     }
 
     final separator = uri.hasQuery ? '&' : '?';
-    return '$trimmed${separator}tr=w-$width,q-$quality,f-auto';
+    return '$trimmed${separator}tr=w-$width,q-$quality,f-webp';
   }
 
   /// Returns the full-resolution URL for detail view inspection.

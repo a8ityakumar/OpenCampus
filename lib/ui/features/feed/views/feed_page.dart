@@ -13,6 +13,7 @@ import '../../../../domain/models/post.dart';
 import '../../../../core/utils/app_error_mapper.dart';
 import '../../../core/utils/post_actions_helper.dart';
 import '../../../core/widgets/frosted_glass.dart';
+import '../../../core/widgets/skeleton_loader.dart';
 import '../../../core/widgets/underline_tab_bar.dart';
 import '../../../core/widgets/user_avatar.dart';
 import '../../chats/views/chat_thread_page.dart';
@@ -752,9 +753,7 @@ class _FeedPageState extends State<FeedPage> {
     required double topPadding,
   }) {
     if (widget.viewModel.isLoading && widget.viewModel.allPosts.isEmpty) {
-      return const Center(
-        child: CircularProgressIndicator(semanticsLabel: 'Loading feed'),
-      );
+      return FeedSkeletonList(topPadding: topPadding);
     }
 
     if (widget.viewModel.errorMessage != null &&
@@ -841,6 +840,7 @@ class _FeedPageState extends State<FeedPage> {
     }
 
     return ListView.separated(
+      key: const PageStorageKey<String>('feed-posts-scroll'),
       physics: const AlwaysScrollableScrollPhysics(),
       padding: EdgeInsets.only(top: topPadding),
       itemCount: posts.length + 1,

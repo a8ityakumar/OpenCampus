@@ -372,41 +372,50 @@ class _AuthorProfilePageState extends State<AuthorProfilePage> {
                       child: MediaQuery.removePadding(
                         context: context,
                         removeTop: true,
-                        child: ListView(
+                        child: ListView.builder(
+                          key: PageStorageKey<String>(
+                            'author-profile-scroll-${profile.id}',
+                          ),
+                          cacheExtent: 600,
+                          addAutomaticKeepAlives: false,
                           padding: const EdgeInsets.only(bottom: 36),
-                          children: [
-                            ProfileBannerHeader(
-                              profile: profile,
-                              followerCount: _followerCount,
-                              followingCount: _followingCount,
-                              isOwnProfile: isOwnProfile,
-                              isFollowing: isFollowing,
-                              followBusy: _followBusy,
-                              presence: _presence,
-                              onBannerTap: isOwnProfile &&
-                                      widget.profileRepository != null
-                                  ? () => _handleOwnBannerTap(profile)
-                                  : null,
-                              onAvatarTap: isOwnProfile &&
-                                      widget.profileRepository != null
-                                  ? () => _openEditProfile(profile)
-                                  : null,
-                              onTapFollowers: isOwnProfile &&
-                                      widget.profileRepository != null
-                                  ? () => _openFollowList(followers: true)
-                                  : null,
-                              onTapFollowing: isOwnProfile &&
-                                      widget.profileRepository != null
-                                  ? () => _openFollowList(followers: false)
-                                  : null,
-                              onPrimaryAction: isOwnProfile
-                                  ? (widget.profileRepository != null
-                                      ? () => _openEditProfile(profile)
-                                      : null)
-                                  : _handleToggleFollow,
-                            ),
-                            if (authorPosts.isEmpty)
-                              Padding(
+                          itemCount:
+                              authorPosts.isEmpty ? 2 : 1 + authorPosts.length,
+                          itemBuilder: (context, index) {
+                            if (index == 0) {
+                              return ProfileBannerHeader(
+                                profile: profile,
+                                followerCount: _followerCount,
+                                followingCount: _followingCount,
+                                isOwnProfile: isOwnProfile,
+                                isFollowing: isFollowing,
+                                followBusy: _followBusy,
+                                presence: _presence,
+                                onBannerTap: isOwnProfile &&
+                                        widget.profileRepository != null
+                                    ? () => _handleOwnBannerTap(profile)
+                                    : null,
+                                onAvatarTap: isOwnProfile &&
+                                        widget.profileRepository != null
+                                    ? () => _openEditProfile(profile)
+                                    : null,
+                                onTapFollowers: isOwnProfile &&
+                                        widget.profileRepository != null
+                                    ? () => _openFollowList(followers: true)
+                                    : null,
+                                onTapFollowing: isOwnProfile &&
+                                        widget.profileRepository != null
+                                    ? () => _openFollowList(followers: false)
+                                    : null,
+                                onPrimaryAction: isOwnProfile
+                                    ? (widget.profileRepository != null
+                                        ? () => _openEditProfile(profile)
+                                        : null)
+                                    : _handleToggleFollow,
+                              );
+                            }
+                            if (authorPosts.isEmpty) {
+                              return Padding(
                                 padding: const EdgeInsets.all(32),
                                 child: Text(
                                   'No posts yet.',
@@ -415,19 +424,24 @@ class _AuthorProfilePageState extends State<AuthorProfilePage> {
                                     color: theme.colorScheme.onSurfaceVariant,
                                   ),
                                 ),
-                              )
-                            else ...[
-                              for (var i = 0; i < authorPosts.length; i++) ...[
-                                if (i > 0)
-                                  Divider(
-                                    height: 1,
-                                    thickness: 1,
-                                    color: theme.colorScheme.outlineVariant,
-                                  ),
-                                _buildCard(context, authorPosts[i]),
+                              );
+                            }
+                            final postIndex = index - 1;
+                            final card =
+                                _buildCard(context, authorPosts[postIndex]);
+                            if (postIndex == 0) return card;
+                            return Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Divider(
+                                  height: 1,
+                                  thickness: 1,
+                                  color: theme.colorScheme.outlineVariant,
+                                ),
+                                card,
                               ],
-                            ],
-                          ],
+                            );
+                          },
                         ),
                       ),
                     ),

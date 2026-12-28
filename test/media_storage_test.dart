@@ -353,7 +353,7 @@ void main() {
       const ikUrl = 'https://ik.imagekit.io/opencampus/posts/pic.jpg';
       expect(
         MediaUrlHelper.thumbnailUrl(ikUrl),
-        'https://ik.imagekit.io/opencampus/posts/pic.jpg?tr=w-720,q-80,f-auto',
+        'https://ik.imagekit.io/opencampus/posts/pic.jpg?tr=w-720,q-80,f-webp',
       );
       expect(MediaUrlHelper.fullUrl(ikUrl), ikUrl);
 
@@ -378,7 +378,7 @@ void main() {
       );
       expect(
         MediaUrlHelper.videoThumbnailUrl(b2Post),
-        'https://ik.imagekit.io/opencampus/thumb.jpg?tr=w-720,q-80,f-auto',
+        'https://ik.imagekit.io/opencampus/thumb.jpg?tr=w-720,q-80,f-webp',
       );
 
       final legacyVideoPost = Post(

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -106,11 +107,18 @@ class FeedRepository {
         .toList(growable: false);
   }
 
-  /// Fetches posts bookmarked by the currently signed-in user.
-  Future<List<Post>> getBookmarkedPosts() async {
+  /// Fetches paginated posts bookmarked by the currently signed-in user.
+  Future<List<Post>> getBookmarkedPosts({
+    int offset = 0,
+    int limit = defaultPageSize,
+  }) async {
     final user = _service.currentUser;
     if (user == null) return const <Post>[];
-    final rows = await _service.fetchBookmarkedPosts(user.id);
+    final rows = await _service.fetchBookmarkedPosts(
+      user.id,
+      offset: offset,
+      limit: limit,
+    );
     return rows
         .map(
           (row) => PostApiModel.fromJson(row).toDomain(currentUserId: user.id),
@@ -320,6 +328,7 @@ class FeedRepository {
       mimeType: mimeType,
     );
 
+    unawaited(_service.invalidateFeedCache());
     return PostApiModel.fromJson(inserted).toDomain(currentUserId: user.id);
   }
 
@@ -334,18 +343,18 @@ class FeedRepository {
     );
   }
 
-  /// Deletes [post] and cleans up its legacy Supabase Storage object if applicable.
+  /// Deletes [post] immediately and runs legacy Storage cleanup asynchronously
+  /// (backed server-side by the `background_jobs` queue migration).
   Future<void> deletePost(Post post) async {
     await _service.deletePost(post.id);
+    unawaited(_service.invalidateFeedCache());
     final path = post.storagePath?.trim() ?? '';
     if (path.isNotEmpty &&
         !MediaUrlHelper.isB2VideoStoragePath(path) &&
         !MediaUrlHelper.isImageKitUrl(post.mediaUrl)) {
-      try {
-        await _service.deleteUploadedObject(path);
-      } catch (_) {
-        // Ignore storage cleanup errors once the database row is deleted.
-      }
+      unawaited(
+        _service.deleteUploadedObject(path).catchError((_) {}),
+      );
     }
   }
 
@@ -363,6 +372,7 @@ class FeedRepository {
     } else {
       await _service.unlikePost(postId: postId, userId: user.id);
     }
+    unawaited(_service.invalidateFeedCache());
   }
 
   /// Toggles bookmark status for [postId] on behalf of the current user.
@@ -379,11 +389,20 @@ class FeedRepository {
     } else {
       await _service.unbookmarkPost(postId: postId, userId: user.id);
     }
+    unawaited(_service.invalidateFeedCache());
   }
 
-  /// Fetches all comments for [postId].
-  Future<List<PostComment>> getComments(String postId) async {
-    final rows = await _service.fetchComments(postId);
+  /// Fetches paginated comments for [postId].
+  Future<List<PostComment>> getComments(
+    String postId, {
+    int offset = 0,
+    int limit = 30,
+  }) async {
+    final rows = await _service.fetchComments(
+      postId,
+      offset: offset,
+      limit: limit,
+    );
     return rows
         .map((row) => CommentApiModel.fromJson(row).toDomain())
         .toList(growable: false);
@@ -616,7 +635,8 @@ class FeedRepository {
   Future<void> setPostPinned({
     required String postId,
     required bool isPinned,
-  }) {
-    return _service.setPostPinned(postId: postId, isPinned: isPinned);
+  }) async {
+    await _service.setPostPinned(postId: postId, isPinned: isPinned);
+    unawaited(_service.invalidateFeedCache());
   }
 }

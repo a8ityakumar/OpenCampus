@@ -40,9 +40,12 @@ class ProfileRepository {
     return ProfileApiModel.fromJson(json).toDomain();
   }
 
-  /// Loads recent member profiles for discovery and starting new chats.
-  Future<List<AppProfile>> getAllProfiles({int limit = 100}) async {
-    final rows = await _service.fetchAllProfiles(limit: limit);
+  /// Loads paginated recent member profiles for discovery and starting new chats.
+  Future<List<AppProfile>> getAllProfiles({
+    int offset = 0,
+    int limit = 50,
+  }) async {
+    final rows = await _service.fetchAllProfiles(offset: offset, limit: limit);
     return rows
         .map((row) => ProfileApiModel.fromJson(row).toDomain())
         .toList(growable: false);
@@ -222,9 +225,14 @@ class ProfileRepository {
   /// Searches member profiles server-side by username, display name, or campus tag.
   Future<List<AppProfile>> searchProfiles({
     required String query,
+    int offset = 0,
     int limit = 25,
   }) async {
-    final rows = await _service.searchProfilesServer(query: query, limit: limit);
+    final rows = await _service.searchProfilesServer(
+      query: query,
+      offset: offset,
+      limit: limit,
+    );
     return rows
         .map((row) => ProfileApiModel.fromJson(row).toDomain())
         .toList(growable: false);
@@ -250,6 +258,25 @@ class ProfileRepository {
       );
     } catch (_) {
       return null;
+    }
+  }
+
+  /// Fetches presence rows for multiple [userIds] in one batched query.
+  Future<Map<String, UserPresence?>> getUserPresencesByIds(
+    List<String> userIds,
+  ) async {
+    if (userIds.isEmpty) return const <String, UserPresence?>{};
+    try {
+      final rows = await _service.fetchUserPresencesByIds(userIds);
+      final map = <String, UserPresence?>{};
+      for (final row in rows) {
+        final uid = row['user_id'] as String?;
+        if (uid == null || uid.isEmpty) continue;
+        map[uid] = UserPresence.fromJson(row);
+      }
+      return map;
+    } catch (_) {
+      return const <String, UserPresence?>{};
     }
   }
 }

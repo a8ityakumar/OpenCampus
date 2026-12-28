@@ -9,8 +9,10 @@ import '../../../../data/repositories/profile_repository.dart';
 import '../../../../domain/models/app_profile.dart';
 import '../../../../domain/models/direct_message.dart';
 import '../../../../domain/models/user_presence.dart';
+import '../../../core/widgets/empty_state_view.dart';
 import '../../../core/widgets/frosted_glass.dart';
 import '../../../core/widgets/role_badge.dart';
+import '../../../core/widgets/skeleton_loader.dart';
 import '../../../core/widgets/user_avatar.dart';
 import '../../feed/view_models/feed_view_model.dart';
 import 'chat_thread_page.dart';
@@ -287,7 +289,7 @@ class _ChatsPageState extends State<ChatsPage> {
       return;
     }
     setState(() => _isSearching = true);
-    _searchDebounce = Timer(const Duration(milliseconds: 280), () async {
+    _searchDebounce = Timer(const Duration(milliseconds: 300), () async {
       try {
         final found = await widget.profileRepository.searchProfiles(
           query: query,
@@ -506,142 +508,160 @@ class _ChatsPageState extends State<ChatsPage> {
                               ],
                             )
                           : _isLoading
-                              ? const Center(child: CircularProgressIndicator())
-                              : ListView(
-                                  padding:
-                                      const EdgeInsets.fromLTRB(0, 0, 0, 120),
-                                  children: [
-                                    if (filteredConversations.isNotEmpty)
+                              ? const ChatsSkeletonList()
+                              : Builder(
+                                  builder: (context) {
+                                    final rows = <Widget>[];
+                                    if (filteredConversations.isNotEmpty) {
                                       for (final convo
-                                          in filteredConversations) ...[
-                                        _ConversationTile(
-                                          summary: convo,
-                                          isTyping: _typingPeerIds
-                                              .contains(convo.peer.id),
-                                          timeLabel: _formatRelativeTime(
-                                            convo.lastMessageAt,
+                                          in filteredConversations) {
+                                        rows.add(
+                                          _ConversationTile(
+                                            summary: convo,
+                                            isTyping: _typingPeerIds
+                                                .contains(convo.peer.id),
+                                            timeLabel: _formatRelativeTime(
+                                              convo.lastMessageAt,
+                                            ),
+                                            onTap: () => _openThread(
+                                              convo.peer,
+                                              presence: convo.presence,
+                                            ),
                                           ),
-                                          onTap: () => _openThread(
-                                            convo.peer,
-                                            presence: convo.presence,
-                                          ),
-                                        ),
-                                      ],
-                                    if (_query.isNotEmpty) ...[
-                                      if (_isSearching)
-                                        const Padding(
-                                          padding: EdgeInsets.all(20),
-                                          child: Center(
-                                            child: SizedBox(
-                                              width: 22,
-                                              height: 22,
-                                              child: CircularProgressIndicator(
-                                                strokeWidth: 2,
+                                        );
+                                      }
+                                    }
+                                    if (_query.isNotEmpty) {
+                                      if (_isSearching) {
+                                        rows.add(
+                                          const Padding(
+                                            padding: EdgeInsets.all(20),
+                                            child: Center(
+                                              child: SizedBox(
+                                                width: 22,
+                                                height: 22,
+                                                child:
+                                                    CircularProgressIndicator(
+                                                  strokeWidth: 2,
+                                                ),
                                               ),
                                             ),
                                           ),
-                                        )
-                                      else if (newChatMatches.isNotEmpty) ...[
-                                        Padding(
-                                          padding: const EdgeInsets.fromLTRB(
-                                            16,
-                                            18,
-                                            16,
-                                            8,
-                                          ),
-                                          child: Text(
-                                            'Start a new chat',
-                                            style: theme.textTheme.titleSmall
-                                                ?.copyWith(
-                                              fontWeight: FontWeight.w700,
+                                        );
+                                      } else if (newChatMatches.isNotEmpty) {
+                                        rows.add(
+                                          Padding(
+                                            padding: const EdgeInsets.fromLTRB(
+                                              16,
+                                              18,
+                                              16,
+                                              8,
+                                            ),
+                                            child: Text(
+                                              'Start a new chat',
+                                              style: theme.textTheme.titleSmall
+                                                  ?.copyWith(
+                                                fontWeight: FontWeight.w700,
+                                              ),
                                             ),
                                           ),
-                                        ),
-                                        for (final person in newChatMatches)
-                                          _SuggestedUserTile(
-                                            profile: person,
-                                            onChatTap: () =>
-                                                _openThread(person),
-                                          ),
-                                      ] else if (filteredConversations.isEmpty)
-                                        Padding(
-                                          padding: const EdgeInsets.all(32),
-                                          child: Text(
-                                            'No chats or people found for "$_query".',
-                                            textAlign: TextAlign.center,
-                                            style: theme.textTheme.bodyMedium
-                                                ?.copyWith(
-                                              color: scheme.onSurfaceVariant,
+                                        );
+                                        for (final person in newChatMatches) {
+                                          rows.add(
+                                            _SuggestedUserTile(
+                                              profile: person,
+                                              onChatTap: () =>
+                                                  _openThread(person),
                                             ),
+                                          );
+                                        }
+                                      } else if (filteredConversations
+                                          .isEmpty) {
+                                        rows.add(
+                                          EmptyStateView(
+                                            icon: Icons.search_off_rounded,
+                                            title: 'No matches found',
+                                            subtitle:
+                                                'No chats or people found for "$_query".',
+                                            actionLabel: 'Clear search',
+                                            onAction: () {
+                                              _searchController.clear();
+                                              _onSearchChanged('');
+                                            },
                                           ),
-                                        ),
-                                    ] else if (_conversations.isEmpty) ...[
-                                      Padding(
-                                        padding: const EdgeInsets.fromLTRB(
-                                          24,
-                                          28,
-                                          24,
-                                          28,
-                                        ),
-                                        child: Column(
-                                          children: [
-                                            Icon(
+                                        );
+                                      }
+                                    } else if (_conversations.isEmpty) {
+                                      rows.add(
+                                        const EmptyStateView(
+                                          icon:
                                               Icons.chat_bubble_outline_rounded,
-                                              size: 38,
-                                              color: scheme.onSurface,
+                                          title: 'Your inbox is empty',
+                                          subtitle:
+                                              'Conversations you have will show up here.',
+                                          padding: EdgeInsets.fromLTRB(
+                                            24,
+                                            28,
+                                            24,
+                                            28,
+                                          ),
+                                        ),
+                                      );
+                                      rows.add(
+                                        Divider(
+                                          height: 1,
+                                          indent: 16,
+                                          endIndent: 16,
+                                          color: scheme.outlineVariant,
+                                        ),
+                                      );
+                                      if (_suggestedProfiles.isNotEmpty) {
+                                        rows.add(
+                                          Padding(
+                                            padding: const EdgeInsets.fromLTRB(
+                                              16,
+                                              18,
+                                              16,
+                                              10,
                                             ),
-                                            const SizedBox(height: 14),
-                                            Text(
-                                              'Your inbox is empty',
-                                              style: theme.textTheme.titleMedium
+                                            child: Text(
+                                              'Suggested',
+                                              style: theme.textTheme.titleSmall
                                                   ?.copyWith(
                                                 fontWeight: FontWeight.w800,
+                                                fontSize: 16,
                                               ),
                                             ),
-                                            const SizedBox(height: 6),
-                                            Text(
-                                              'Conversations you have will show up here',
-                                              textAlign: TextAlign.center,
-                                              style: theme.textTheme.bodyMedium
-                                                  ?.copyWith(
-                                                color: scheme.onSurfaceVariant,
-                                              ),
+                                          ),
+                                        );
+                                        for (final person
+                                            in _suggestedProfiles) {
+                                          rows.add(
+                                            _SuggestedUserTile(
+                                              profile: person,
+                                              onChatTap: () =>
+                                                  _openThread(person),
                                             ),
-                                          ],
-                                        ),
+                                          );
+                                        }
+                                      }
+                                    }
+                                    return ListView.builder(
+                                      key: const PageStorageKey<String>(
+                                        'chats-inbox-scroll',
                                       ),
-                                      Divider(
-                                        height: 1,
-                                        indent: 16,
-                                        endIndent: 16,
-                                        color: scheme.outlineVariant,
+                                      cacheExtent: 600,
+                                      addAutomaticKeepAlives: false,
+                                      padding: const EdgeInsets.fromLTRB(
+                                        0,
+                                        0,
+                                        0,
+                                        120,
                                       ),
-                                      if (_suggestedProfiles.isNotEmpty) ...[
-                                        Padding(
-                                          padding: const EdgeInsets.fromLTRB(
-                                            16,
-                                            18,
-                                            16,
-                                            10,
-                                          ),
-                                          child: Text(
-                                            'Suggested',
-                                            style: theme.textTheme.titleSmall
-                                                ?.copyWith(
-                                              fontWeight: FontWeight.w800,
-                                              fontSize: 16,
-                                            ),
-                                          ),
-                                        ),
-                                        for (final person in _suggestedProfiles)
-                                          _SuggestedUserTile(
-                                            profile: person,
-                                            onChatTap: () =>
-                                                _openThread(person),
-                                          ),
-                                      ],
-                                    ],
-                                  ],
+                                      itemCount: rows.length,
+                                      itemBuilder: (_, index) => rows[index],
+                                    );
+                                  },
                                 ),
                     ),
                   ),

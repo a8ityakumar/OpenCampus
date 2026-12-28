@@ -307,7 +307,7 @@ class FeedViewModel extends ChangeNotifier {
 
     notifyListeners();
     _searchDebounce = Timer(
-      const Duration(milliseconds: 280),
+      const Duration(milliseconds: 300),
       () => _runServerSearch(trimmed),
     );
   }

@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../core/utils/app_error_mapper.dart';
+import '../../../../core/utils/app_haptics.dart';
 import '../../../../data/repositories/auth_repository.dart';
 import '../../../../data/repositories/chat_repository.dart';
 import '../../../../data/repositories/profile_repository.dart';
@@ -287,8 +288,24 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
     if (myId == null || _isSending) return;
     final text = _inputController.text.trim();
     if (text.isEmpty) return;
+    AppHaptics.impact();
 
-    setState(() => _isSending = true);
+    final tempId = 'temp-${DateTime.now().microsecondsSinceEpoch}';
+    final optimistic = DirectMessage(
+      id: tempId,
+      senderId: myId,
+      recipientId: widget.peer.id,
+      body: text,
+      createdAt: DateTime.now(),
+    );
+
+    _inputController.clear();
+    setState(() {
+      _isSending = true;
+      _messages = <DirectMessage>[..._messages, optimistic];
+    });
+    _scrollToBottom();
+
     _sendTypingStopTimer?.cancel();
     _lastTypingSentAt = null;
     if (_typingChannel != null) {
@@ -307,15 +324,26 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
         body: text,
       );
       if (!mounted) return;
-      _inputController.clear();
-      if (!_messages.any((m) => m.id == sent.id)) {
-        setState(() {
-          _messages = <DirectMessage>[..._messages, sent];
-        });
-      }
-      _scrollToBottom();
+      setState(() {
+        final alreadyHasReal = _messages.any((m) => m.id == sent.id);
+        _messages = _messages
+            .where((m) => !(alreadyHasReal && m.id == tempId))
+            .map((m) => m.id == tempId ? sent : m)
+            .toList(growable: false);
+      });
     } catch (error) {
       if (!mounted) return;
+      // Roll back the optimistic message and restore the draft text.
+      setState(() {
+        _messages =
+            _messages.where((m) => m.id != tempId).toList(growable: false);
+      });
+      if (_inputController.text.isEmpty) {
+        _inputController.text = text;
+        _inputController.selection = TextSelection.fromPosition(
+          TextPosition(offset: text.length),
+        );
+      }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -730,7 +758,8 @@ class _MessageBubble extends StatelessWidget {
         ),
         child: ConstrainedBox(
           constraints: BoxConstraints(
-            maxWidth: MediaQuery.sizeOf(context).width * 0.76,
+            maxWidth: (MediaQuery.sizeOf(context).width * 0.76)
+                .clamp(180.0, 460.0),
           ),
           child: Column(
             crossAxisAlignment:

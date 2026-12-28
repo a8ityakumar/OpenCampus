@@ -43,6 +43,8 @@ class ProfileViewModel extends ChangeNotifier {
   String? _pendingBannerFileName;
   bool _clearBanner = false;
   bool _isLoading = true;
+  bool _isLoadingMoreMyPosts = false;
+  bool _hasMoreMyPosts = true;
   bool _isSaving = false;
   String? _errorMessage;
   String? _successMessage;
@@ -80,6 +82,12 @@ class ProfileViewModel extends ChangeNotifier {
   /// Whether the initial profile fetch is running.
   bool get isLoading => _isLoading;
 
+  /// Whether older posts authored by the signed-in user are currently loading.
+  bool get isLoadingMoreMyPosts => _isLoadingMoreMyPosts;
+
+  /// Whether more authored posts may be fetched via [loadMoreMyPosts].
+  bool get hasMoreMyPosts => _hasMoreMyPosts;
+
   /// Whether profile updates are currently saving.
   bool get isSaving => _isSaving;
 
@@ -109,6 +117,8 @@ class ProfileViewModel extends ChangeNotifier {
       _savedPosts = const <Post>[];
       _followerCount = 0;
       _followingCount = 0;
+      _isLoadingMoreMyPosts = false;
+      _hasMoreMyPosts = true;
       _pendingAvatarBytes = null;
       _pendingAvatarFileName = null;
       _pendingBannerBytes = null;
@@ -144,7 +154,9 @@ class ProfileViewModel extends ChangeNotifier {
             id: user.id,
             displayName: user.email?.split('@').first ?? 'Member',
           );
-      _myPosts = results[1] as List<Post>;
+      final firstMyPosts = results[1] as List<Post>;
+      _myPosts = firstMyPosts;
+      _hasMoreMyPosts = firstMyPosts.length >= FeedRepository.defaultPageSize;
       _savedPosts = results[2] as List<Post>;
       try {
         final presence = await _profileRepository.getUserPresence(
@@ -168,6 +180,77 @@ class ProfileViewModel extends ChangeNotifier {
     } finally {
       if (epoch == _loadEpoch) {
         _isLoading = false;
+        notifyListeners();
+      }
+    }
+  }
+
+  /// Optimistically replaces a post across authored and saved lists.
+  void updatePostOptimistic(Post updated) {
+    _myPosts = _myPosts
+        .map((p) => p.id == updated.id ? updated : p)
+        .toList(growable: false);
+    if (updated.isBookmarkedByMe) {
+      final exists = _savedPosts.any((p) => p.id == updated.id);
+      _savedPosts = exists
+          ? _savedPosts
+              .map((p) => p.id == updated.id ? updated : p)
+              .toList(growable: false)
+          : <Post>[updated, ..._savedPosts];
+    } else {
+      _savedPosts = _savedPosts
+          .where((p) => p.id != updated.id)
+          .toList(growable: false);
+    }
+    notifyListeners();
+  }
+
+  /// Optimistically removes a deleted post from authored and saved lists.
+  void removePostOptimistic(String postId) {
+    _myPosts = _myPosts.where((p) => p.id != postId).toList(growable: false);
+    _savedPosts =
+        _savedPosts.where((p) => p.id != postId).toList(growable: false);
+    notifyListeners();
+  }
+
+  /// Loads the next page of posts authored by the signed-in user.
+  Future<void> loadMoreMyPosts() async {
+    final user = _authRepository.currentUser;
+    if (user == null ||
+        _isLoading ||
+        _isLoadingMoreMyPosts ||
+        !_hasMoreMyPosts) {
+      return;
+    }
+    final epoch = _loadEpoch;
+    _isLoadingMoreMyPosts = true;
+    notifyListeners();
+    try {
+      final nextPage = await _feedRepository.getPosts(
+        authorId: user.id,
+        offset: _myPosts.length,
+        limit: FeedRepository.defaultPageSize,
+      );
+      if (epoch != _loadEpoch || _authRepository.currentUser?.id != user.id) {
+        return;
+      }
+      if (nextPage.length < FeedRepository.defaultPageSize) {
+        _hasMoreMyPosts = false;
+      }
+      if (nextPage.isNotEmpty) {
+        final existingIds = _myPosts.map((p) => p.id).toSet();
+        final unique = nextPage
+            .where((p) => !existingIds.contains(p.id))
+            .toList(growable: false);
+        if (unique.isNotEmpty) {
+          _myPosts = <Post>[..._myPosts, ...unique];
+        }
+      }
+    } catch (_) {
+      // Keep loaded posts intact on transient failures.
+    } finally {
+      if (epoch == _loadEpoch) {
+        _isLoadingMoreMyPosts = false;
         notifyListeners();
       }
     }

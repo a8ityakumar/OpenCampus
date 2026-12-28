@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/utils/app_haptics.dart';
 import '../../../../core/utils/media_url_helper.dart';
 import '../../../../domain/models/media_kind.dart';
 import '../../../../domain/models/post.dart';
@@ -8,6 +9,7 @@ import '../../../core/utils/count_formatter.dart';
 import '../../../core/widgets/file_attachment_card.dart';
 import '../../../core/widgets/frosted_glass.dart';
 import '../../../core/widgets/image_carousel_view.dart';
+import '../../../core/widgets/lazy_network_image.dart';
 import '../../../core/widgets/role_badge.dart';
 import '../../../core/widgets/user_avatar.dart';
 
@@ -456,7 +458,8 @@ class PostCard extends StatelessWidget {
                             borderRadius: BorderRadius.circular(16),
                           ),
                           child: ImageSlideshowView(
-                            height: 290,
+                            height: (MediaQuery.sizeOf(context).width * 0.72)
+                                .clamp(210.0, 380.0),
                             borderRadius: 16,
                             itemCount: post.imageUrls.length,
                             onTapSlide: onOpenAttachment == null
@@ -464,8 +467,8 @@ class PostCard extends StatelessWidget {
                                 : (_) => onOpenAttachment!(),
                             itemBuilder: (context, index) {
                               final url = post.imageUrls[index];
-                              return Image.network(
-                                MediaUrlHelper.thumbnailUrl(url),
+                              return LazyNetworkImage(
+                                url: MediaUrlHelper.thumbnailUrl(url),
                                 width: double.infinity,
                                 fit: BoxFit.cover,
                                 errorBuilder: (_, __, ___) =>
@@ -606,7 +609,10 @@ class _ActionButton extends StatelessWidget {
       excludeSemantics: true,
       label: semanticsLabel,
       child: InkWell(
-        onTap: onTap,
+        onTap: () {
+          AppHaptics.selection();
+          onTap();
+        },
         borderRadius: BorderRadius.circular(999),
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
@@ -622,6 +628,9 @@ class _ActionButton extends StatelessWidget {
                   style: theme.textTheme.labelMedium?.copyWith(
                     color: labelColor ?? theme.colorScheme.onSurfaceVariant,
                     fontWeight: FontWeight.w600,
+                    fontFeatures: const <FontFeature>[
+                      FontFeature.tabularFigures(),
+                    ],
                   ),
                 ),
               ],
@@ -674,19 +683,14 @@ class _VideoThumbnailCard extends StatelessWidget {
               child: Stack(
                 alignment: Alignment.center,
                 children: [
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      minHeight: 170,
-                      maxHeight: 340,
-                    ),
-                    child: Image.network(
-                      thumbnailUrl,
+                  AspectRatio(
+                    aspectRatio: 16 / 9,
+                    child: LazyNetworkImage(
+                      url: thumbnailUrl,
                       width: double.infinity,
                       fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => const SizedBox(
-                        width: double.infinity,
-                        height: 190,
-                        child: ColoredBox(color: Color(0xFF111216)),
+                      errorBuilder: (_, __, ___) => const ColoredBox(
+                        color: Color(0xFF111216),
                       ),
                     ),
                   ),

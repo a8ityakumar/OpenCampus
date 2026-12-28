@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/utils/media_url_helper.dart';
+import 'lazy_network_image.dart';
 
-/// Circular user avatar that gracefully falls back to initials.
+/// Circular user avatar that lazily decodes images and gracefully falls back to initials.
 class UserAvatar extends StatelessWidget {
   /// Creates a [UserAvatar].
   const UserAvatar({
@@ -35,27 +36,44 @@ class UserAvatar extends StatelessWidget {
         ? MediaUrlHelper.thumbnailUrl(avatarUrl!.trim(), width: 240)
         : null;
     final theme = Theme.of(context);
+    final size = radius * 2;
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final cachePx = (size * dpr).round().clamp(48, 360);
 
-    final avatar = CircleAvatar(
-      radius: radius,
-      backgroundColor: theme.colorScheme.surfaceContainerHighest,
-      foregroundColor: theme.colorScheme.onSurface,
-      backgroundImage: resolvedUrl != null ? NetworkImage(resolvedUrl) : null,
-      child: hasUrl
-          ? null
-          : Padding(
-              padding: const EdgeInsets.all(4),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  initial,
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: theme.colorScheme.onSurface,
-                  ),
-                ),
-              ),
-            ),
+    final fallbackInitial = Container(
+      width: size,
+      height: size,
+      color: theme.colorScheme.surfaceContainerHighest,
+      alignment: Alignment.center,
+      padding: const EdgeInsets.all(4),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          initial,
+          style: theme.textTheme.labelLarge?.copyWith(
+            fontWeight: FontWeight.w600,
+            color: theme.colorScheme.onSurface,
+          ),
+        ),
+      ),
+    );
+
+    final avatar = ClipOval(
+      child: SizedBox(
+        width: size,
+        height: size,
+        child: resolvedUrl != null
+            ? LazyNetworkImage(
+                url: resolvedUrl,
+                width: size,
+                height: size,
+                cacheWidth: cachePx,
+                fit: BoxFit.cover,
+                placeholder: fallbackInitial,
+                errorBuilder: (_, __, ___) => fallbackInitial,
+              )
+            : fallbackInitial,
+      ),
     );
 
     if (decorative) {

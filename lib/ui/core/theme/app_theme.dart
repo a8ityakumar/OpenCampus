@@ -91,6 +91,16 @@ abstract final class AppTheme {
     return ThemeData(
       useMaterial3: true,
       materialTapTargetSize: MaterialTapTargetSize.padded,
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: <TargetPlatform, PageTransitionsBuilder>{
+          TargetPlatform.android: _SmoothSlideFadePageTransitionsBuilder(),
+          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.linux: _SmoothSlideFadePageTransitionsBuilder(),
+          TargetPlatform.windows: _SmoothSlideFadePageTransitionsBuilder(),
+          TargetPlatform.fuchsia: _SmoothSlideFadePageTransitionsBuilder(),
+        },
+      ),
       colorScheme: scheme,
       scaffoldBackgroundColor: scaffoldBg,
       dividerTheme: DividerThemeData(color: border, thickness: 0.6, space: 1),
@@ -200,6 +210,55 @@ abstract final class AppTheme {
           textStyle: const TextStyle(
             fontWeight: FontWeight.w600,
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SmoothSlideFadePageTransitionsBuilder extends PageTransitionsBuilder {
+  const _SmoothSlideFadePageTransitionsBuilder();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      return child;
+    }
+
+    final curved = CurvedAnimation(
+      parent: animation,
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeInCubic,
+    );
+    final secondaryCurved = CurvedAnimation(
+      parent: secondaryAnimation,
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeInCubic,
+    );
+
+    final incomingSlide = Tween<Offset>(
+      begin: const Offset(0.08, 0),
+      end: Offset.zero,
+    ).animate(curved);
+    final incomingFade = Tween<double>(begin: 0.0, end: 1.0).animate(curved);
+    final outgoingSlide = Tween<Offset>(
+      begin: Offset.zero,
+      end: const Offset(-0.04, 0),
+    ).animate(secondaryCurved);
+
+    return SlideTransition(
+      position: outgoingSlide,
+      child: FadeTransition(
+        opacity: incomingFade,
+        child: SlideTransition(
+          position: incomingSlide,
+          child: child,
         ),
       ),
     );

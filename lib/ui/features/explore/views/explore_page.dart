@@ -11,6 +11,7 @@ import '../../../core/utils/count_formatter.dart';
 import '../../../../core/utils/media_url_helper.dart';
 import '../../../core/utils/post_actions_helper.dart';
 import '../../../core/widgets/frosted_glass.dart';
+import '../../../core/widgets/lazy_network_image.dart';
 import '../../../core/widgets/role_badge.dart';
 import '../../../core/widgets/underline_tab_bar.dart';
 import '../../../core/widgets/user_avatar.dart';
@@ -788,6 +789,7 @@ class _ExplorePageState extends State<ExplorePage> {
     }
 
     return ListView.separated(
+      key: const PageStorageKey<String>('explore-accounts-scroll'),
       physics: const AlwaysScrollableScrollPhysics(),
       padding: EdgeInsets.only(top: topPadding, bottom: 118),
       itemCount: accounts.length,
@@ -833,6 +835,7 @@ class _ExplorePageState extends State<ExplorePage> {
     }
 
     return ListView.separated(
+      key: PageStorageKey<String>('explore-posts-$emptyText'),
       physics: const AlwaysScrollableScrollPhysics(),
       padding: EdgeInsets.only(top: topPadding, bottom: 118),
       itemCount: posts.length,
@@ -971,8 +974,11 @@ class _HighlightRow extends StatelessWidget {
                       ? Stack(
                           fit: StackFit.expand,
                           children: [
-                            Image.network(
-                              thumbUrl,
+                            LazyNetworkImage(
+                              url: thumbUrl,
+                              width: 62,
+                              height: 62,
+                              cacheWidth: 186,
                               fit: BoxFit.cover,
                               errorBuilder: (_, __, ___) => Icon(
                                 _iconFor(post.mediaKind),

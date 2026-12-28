@@ -13,7 +13,9 @@ import '../../../../data/repositories/profile_repository.dart';
 import '../../../../domain/models/app_profile.dart';
 import '../../../../domain/models/post.dart';
 import '../../../core/utils/post_actions_helper.dart';
+import '../../../core/widgets/empty_state_view.dart';
 import '../../../core/widgets/frosted_glass.dart';
+import '../../../core/widgets/skeleton_loader.dart';
 import '../../auth/views/account_switcher_sheet.dart';
 import '../../auth/views/auth_sheet.dart';
 import '../../feed/view_models/feed_view_model.dart';
@@ -291,16 +293,12 @@ class _ProfilePageState extends State<ProfilePage> {
                     ),
                     Expanded(
                       child: saved.isEmpty
-                          ? Center(
-                              child: Padding(
-                                padding: const EdgeInsets.all(24),
-                                child: Text(
-                                  'Bookmark posts from the feed to save them here.',
-                                  textAlign: TextAlign.center,
-                                  style: theme.textTheme.bodyMedium?.copyWith(
-                                    color: theme.colorScheme.onSurfaceVariant,
-                                  ),
-                                ),
+                          ? const Center(
+                              child: EmptyStateView(
+                                icon: Icons.bookmark_border_rounded,
+                                title: 'No saved posts yet',
+                                subtitle:
+                                    'Bookmark posts from the feed to keep them handy here.',
                               ),
                             )
                           : ListView.separated(
@@ -559,79 +557,96 @@ class _ProfilePageState extends State<ProfilePage> {
                     child: RefreshIndicator(
                       onRefresh: _viewModel.load,
                       child: _viewModel.isLoading
-                          ? const Center(child: CircularProgressIndicator())
+                          ? const ProfileSkeletonView()
                           : MediaQuery.removePadding(
                               context: context,
                               removeTop: true,
-                              child: ListView(
+                              child: NotificationListener<ScrollNotification>(
+                                onNotification: (notification) {
+                                  if (notification.metrics.pixels >=
+                                      notification.metrics.maxScrollExtent -
+                                          320) {
+                                    _viewModel.loadMoreMyPosts();
+                                  }
+                                  return false;
+                                },
+                                child: ListView.builder(
+                                key: const PageStorageKey<String>(
+                                  'profile-posts-scroll',
+                                ),
                                 padding: const EdgeInsets.only(bottom: 120),
-                                children: [
-                                  ProfileBannerHeader(
-                                    profile: profile,
-                                    followerCount: _viewModel.followerCount,
-                                    followingCount: _viewModel.followingCount,
-                                    isOwnProfile: true,
-                                    bannerBusy: _viewModel.isSaving,
-                                    presence: _viewModel.presence,
-                                    onBannerTap: () =>
-                                        _handleBannerTap(profile),
-                                    onAvatarTap: _openEditProfile,
-                                    onPrimaryAction: _openEditProfile,
-                                    onTapFollowers: () =>
-                                        _openFollowList(followers: true),
-                                    onTapFollowing: () =>
-                                        _openFollowList(followers: false),
-                                  ),
-                                  if (myPosts.isEmpty)
-                                    Padding(
-                                      padding: const EdgeInsets.fromLTRB(
+                                itemCount: myPosts.isEmpty
+                                    ? 2
+                                    : 1 +
+                                        myPosts.length +
+                                        (_viewModel.isLoadingMoreMyPosts
+                                            ? 1
+                                            : 0),
+                                itemBuilder: (context, index) {
+                                  if (index == 0) {
+                                    return ProfileBannerHeader(
+                                      profile: profile,
+                                      followerCount: _viewModel.followerCount,
+                                      followingCount: _viewModel.followingCount,
+                                      isOwnProfile: true,
+                                      bannerBusy: _viewModel.isSaving,
+                                      presence: _viewModel.presence,
+                                      onBannerTap: () =>
+                                          _handleBannerTap(profile),
+                                      onAvatarTap: _openEditProfile,
+                                      onPrimaryAction: _openEditProfile,
+                                      onTapFollowers: () =>
+                                          _openFollowList(followers: true),
+                                      onTapFollowing: () =>
+                                          _openFollowList(followers: false),
+                                    );
+                                  }
+                                  if (myPosts.isEmpty) {
+                                    return const EmptyStateView(
+                                      icon: Icons.collections_outlined,
+                                      title: 'No posts yet',
+                                      subtitle:
+                                          'Tap + to share notes, photos, videos, or files.',
+                                      padding: EdgeInsets.fromLTRB(
                                         24,
                                         36,
                                         24,
                                         24,
                                       ),
-                                      child: Column(
-                                        children: [
-                                          Icon(
-                                            Icons.collections_outlined,
-                                            size: 32,
-                                            color: theme
-                                                .colorScheme.onSurfaceVariant,
+                                    );
+                                  }
+                                  final postIndex = index - 1;
+                                  if (postIndex >= myPosts.length) {
+                                    return const Padding(
+                                      padding:
+                                          EdgeInsets.symmetric(vertical: 20),
+                                      child: Center(
+                                        child: SizedBox(
+                                          width: 22,
+                                          height: 22,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
                                           ),
-                                          const SizedBox(height: 8),
-                                          Text(
-                                            'No posts yet',
-                                            style: theme.textTheme.bodyMedium
-                                                ?.copyWith(
-                                              fontWeight: FontWeight.w700,
-                                            ),
-                                          ),
-                                          const SizedBox(height: 4),
-                                          Text(
-                                            'Tap + to share notes, photos, videos, or files.',
-                                            textAlign: TextAlign.center,
-                                            style: theme.textTheme.bodySmall
-                                                ?.copyWith(
-                                              color: theme
-                                                  .colorScheme.onSurfaceVariant,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    )
-                                  else ...[
-                                    for (var i = 0; i < myPosts.length; i++) ...[
-                                      if (i > 0)
-                                        Divider(
-                                          height: 1,
-                                          thickness: 1,
-                                          color:
-                                              theme.colorScheme.outlineVariant,
                                         ),
-                                      _buildCard(context, myPosts[i]),
+                                      ),
+                                    );
+                                  }
+                                  final card =
+                                      _buildCard(context, myPosts[postIndex]);
+                                  if (postIndex == 0) return card;
+                                  return Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Divider(
+                                        height: 1,
+                                        thickness: 1,
+                                        color: theme.colorScheme.outlineVariant,
+                                      ),
+                                      card,
                                     ],
-                                  ],
-                                ],
+                                  );
+                                },
+                              ),
                               ),
                             ),
                     ),
@@ -688,26 +703,37 @@ class _ProfilePageState extends State<ProfilePage> {
       isOwner: widget.feedViewModel.currentUserId == post.authorId,
       canModerate: canModerate,
       onToggleLike: () async {
+        final shouldLike = !post.isLikedByMe;
+        _viewModel.updatePostOptimistic(
+          post.copyWith(
+            isLikedByMe: shouldLike,
+            likeCount: (post.likeCount + (shouldLike ? 1 : -1)).clamp(0, 1000000),
+          ),
+        );
         await widget.feedViewModel.toggleLike(post);
-        await _viewModel.load();
       },
       onToggleBookmark: () async {
+        final shouldBookmark = !post.isBookmarkedByMe;
+        _viewModel.updatePostOptimistic(
+          post.copyWith(isBookmarkedByMe: shouldBookmark),
+        );
         await widget.feedViewModel.toggleBookmark(post);
-        await _viewModel.load();
       },
       onShare: () => PostActionsHelper.sharePost(context, post),
       onOpenAttachment: () => PostActionsHelper.openAttachment(context, post),
       onTogglePin: canModerate
           ? () async {
+              _viewModel.updatePostOptimistic(
+                post.copyWith(isPinned: !post.isPinned),
+              );
               await widget.feedViewModel.togglePin(post);
-              if (mounted) await _viewModel.load();
             }
           : null,
       onDelete: () async {
         final ok = await PostActionsHelper.confirmDelete(context, post);
         if (!ok) return;
+        _viewModel.removePostOptimistic(post.id);
         await widget.feedViewModel.deletePost(post);
-        if (mounted) await _viewModel.load();
       },
       onOpenComments: () => PostDetailSheet.show(
         context,

@@ -142,23 +142,10 @@ class MediaProcessingService {
       );
     }
 
-    final CompressFormat format;
-    final String outExt;
-    final String outMime;
-    if (ext == '.png' || detectedMime.toLowerCase() == 'image/png') {
-      format = CompressFormat.png;
-      outExt = '.png';
-      outMime = 'image/png';
-    } else if (ext == '.webp' || detectedMime.toLowerCase() == 'image/webp') {
-      format = CompressFormat.webp;
-      outExt = '.webp';
-      outMime = 'image/webp';
-    } else {
-      format = CompressFormat.jpeg;
-      outExt = '.jpg';
-      outMime = 'image/jpeg';
-    }
-
+    // Convert all non-GIF photos (JPG, JPEG, PNG, WebP) to WebP for smaller uploads.
+    const format = CompressFormat.webp;
+    const outExt = '.webp';
+    const outMime = 'image/webp';
     final outName = '${p.basenameWithoutExtension(baseName)}$outExt';
 
     if (_imageCompressor != null) {
@@ -187,8 +174,15 @@ class MediaProcessingService {
         format: format,
         keepExif: false,
       );
+      if (compressed.isEmpty) {
+        return ProcessedImageResult(
+          bytes: bytes,
+          fileName: baseName,
+          mimeType: detectedMime,
+        );
+      }
       return ProcessedImageResult(
-        bytes: compressed.isEmpty ? bytes : compressed,
+        bytes: compressed,
         fileName: outName,
         mimeType: outMime,
       );
@@ -196,14 +190,14 @@ class MediaProcessingService {
       // Headless widget/unit test or unsupported host fallback.
       return ProcessedImageResult(
         bytes: bytes,
-        fileName: outName,
-        mimeType: outMime,
+        fileName: baseName,
+        mimeType: detectedMime,
       );
     } on UnimplementedError {
       return ProcessedImageResult(
         bytes: bytes,
-        fileName: outName,
-        mimeType: outMime,
+        fileName: baseName,
+        mimeType: detectedMime,
       );
     }
   }

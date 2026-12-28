@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 
 import '../../../core/config/app_settings_controller.dart';
+import '../../../core/utils/app_haptics.dart';
 
 /// Returns [normal] when animations are enabled, or [Duration.zero] when the
 /// user enabled reduced motion in system accessibility settings.
@@ -249,7 +250,10 @@ class FrostedGlassCircleButton extends StatelessWidget {
               backgroundOpacity: translucentOverlay ? 0.34 : null,
               showBorder: !translucentOverlay,
               showShadow: !translucentOverlay,
-              onTap: onPressed,
+              onTap: () {
+                AppHaptics.selection();
+                onPressed();
+              },
               child: SizedBox(
                 width: size,
                 height: size,

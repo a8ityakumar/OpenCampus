@@ -48,23 +48,28 @@ class ChatRepository {
 
     final peerIds = latestByPeer.keys.toList(growable: false);
     final profilesById = <String, AppProfile>{};
-    try {
-      final profileRows = await _service.fetchProfilesByIds(peerIds);
-      for (final row in profileRows) {
-        final profile = ProfileApiModel.fromJson(row).toDomain();
-        profilesById[profile.id] = profile;
-      }
-    } catch (_) {
-      // Fallback to minimal profile placeholders if lookup temporarily fails.
-    }
+    Map<String, UserPresence?> presenceById = const <String, UserPresence?>{};
 
-    final presenceResults = await Future.wait<UserPresence?>(
-      peerIds.map((peerId) => _profileRepository.getUserPresence(peerId)),
-    );
+    // Fetch profiles and presence in two batched parallel queries instead of N+1 per peer.
+    await Future.wait<void>(<Future<void>>[
+      () async {
+        try {
+          final profileRows = await _service.fetchProfilesByIds(peerIds);
+          for (final row in profileRows) {
+            final profile = ProfileApiModel.fromJson(row).toDomain();
+            profilesById[profile.id] = profile;
+          }
+        } catch (_) {
+          // Fallback to minimal profile placeholders if lookup temporarily fails.
+        }
+      }(),
+      () async {
+        presenceById = await _profileRepository.getUserPresencesByIds(peerIds);
+      }(),
+    ]);
 
     final summaries = <ChatConversationSummary>[];
-    for (var i = 0; i < peerIds.length; i++) {
-      final peerId = peerIds[i];
+    for (final peerId in peerIds) {
       final msg = latestByPeer[peerId]!;
       final peer = profilesById[peerId] ??
           AppProfile(id: peerId, displayName: 'Member');
@@ -75,7 +80,7 @@ class ChatRepository {
           lastMessage: msg.body,
           lastMessageAt: msg.createdAt,
           lastMessageIsMine: lastIsMine,
-          presence: presenceResults[i],
+          presence: presenceById[peerId],
           unreadCount: lastIsMine ? 0 : (unreadByPeer[peerId] ?? 0),
           lastMessageReadAt: lastIsMine ? msg.readAt : null,
         ),
