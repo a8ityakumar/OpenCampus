@@ -44,6 +44,9 @@ class _FakeCarouselSupabaseService extends Fake implements SupabaseService {
   User? get currentUser => _FakeUser();
 
   @override
+  Future<void> invalidateFeedCache() async {}
+
+  @override
   Future<({String fileId, String url})> uploadImageToImageKit({
     required Uint8List bytes,
     required String fileName,
