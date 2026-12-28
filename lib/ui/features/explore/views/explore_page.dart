@@ -9,6 +9,7 @@ import '../../../../domain/models/media_kind.dart';
 import '../../../../domain/models/post.dart';
 import '../../../core/utils/count_formatter.dart';
 import '../../../../core/utils/media_url_helper.dart';
+import '../../../../core/utils/search_keywords.dart';
 import '../../../core/utils/post_actions_helper.dart';
 import '../../../core/widgets/frosted_glass.dart';
 import '../../../core/widgets/lazy_network_image.dart';
@@ -165,29 +166,48 @@ class _ExplorePageState extends State<ExplorePage> {
     }
 
     final query = widget.viewModel.searchQuery.trim().toLowerCase();
-    final items = byId.values.where((profile) {
-      if (query.isEmpty) return true;
+    final keywords = SearchKeywords.tokenize(query);
+    final scored = <({AppProfile profile, int score})>[];
+    for (final profile in byId.values) {
+      if (keywords.isEmpty) {
+        scored.add((profile: profile, score: 1));
+        continue;
+      }
       final haystack = <String>[
         profile.displayName,
         profile.username ?? '',
         profile.campusTag,
         profile.bio,
-      ].join(' ').toLowerCase();
-      return haystack.contains(query);
-    }).toList(growable: false);
+      ].join(' ');
+      final score = SearchKeywords.matchScore(
+        rawQuery: query,
+        keywords: keywords,
+        haystack: haystack,
+      );
+      if (score > 0) {
+        scored.add((profile: profile, score: score));
+      }
+    }
 
-    items.sort((a, b) {
-      if (a.isOwner != b.isOwner) return a.isOwner ? -1 : 1;
-      if (a.isStaff != b.isStaff) return a.isStaff ? -1 : 1;
-      return a.primaryLabel
+    scored.sort((a, b) {
+      if (a.score != b.score) return b.score.compareTo(a.score);
+      if (a.profile.isOwner != b.profile.isOwner) {
+        return a.profile.isOwner ? -1 : 1;
+      }
+      if (a.profile.isStaff != b.profile.isStaff) {
+        return a.profile.isStaff ? -1 : 1;
+      }
+      return a.profile.primaryLabel
           .toLowerCase()
-          .compareTo(b.primaryLabel.toLowerCase());
+          .compareTo(b.profile.primaryLabel.toLowerCase());
     });
+    final items = scored.map((e) => e.profile).toList(growable: false);
     return query.isEmpty ? items.take(10).toList(growable: false) : items;
   }
 
   List<Post> _matchingPosts({String? collegeFilter}) {
     final query = widget.viewModel.searchQuery.trim().toLowerCase();
+    final keywords = SearchKeywords.tokenize(query);
     final activeCollege = collegeFilter?.trim().toLowerCase();
     final source =
         query.isEmpty ? widget.viewModel.allPosts : widget.viewModel.posts;
@@ -197,15 +217,20 @@ class _ExplorePageState extends State<ExplorePage> {
           post.author.campusTag.trim().toLowerCase() != activeCollege) {
         return false;
       }
-      if (query.isEmpty) return true;
+      if (keywords.isEmpty) return true;
       final haystack = <String>[
         post.caption,
         post.fileName ?? '',
         post.author.primaryLabel,
         post.author.username ?? '',
         post.author.campusTag,
-      ].join(' ').toLowerCase();
-      return haystack.contains(query);
+      ].join(' ');
+      return SearchKeywords.matchScore(
+            rawQuery: query,
+            keywords: keywords,
+            haystack: haystack,
+          ) >
+          0;
     }).toList(growable: false);
   }
 

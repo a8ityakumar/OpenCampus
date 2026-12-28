@@ -423,7 +423,8 @@ class SupabaseService {
     );
   }
 
-  /// Searches posts server-side across caption, filename, and matching author profiles.
+  /// Searches posts server-side by individual keywords across caption, filename,
+  /// and matching author profiles (rather than requiring an exact full-caption phrase).
   Future<List<Map<String, dynamic>>> searchPostsServer({
     required String query,
     int offset = 0,
@@ -433,6 +434,14 @@ class SupabaseService {
     if (safe.isEmpty) {
       return fetchPosts(offset: offset, limit: limit);
     }
+    final keywords = safe
+        .split(' ')
+        .map((w) => w.trim())
+        .where((w) => w.isNotEmpty)
+        .toSet()
+        .take(6)
+        .toList(growable: false);
+
     final matchingProfiles = await searchProfilesServer(query: safe, limit: 25);
     final authorIds = matchingProfiles
         .map((row) => row['id'])
@@ -441,8 +450,10 @@ class SupabaseService {
         .toList(growable: false);
 
     final orParts = <String>[
-      'caption.ilike.%$safe%',
-      'file_name.ilike.%$safe%',
+      for (final word in keywords) ...<String>[
+        'caption.ilike.%$word%',
+        'file_name.ilike.%$word%',
+      ],
       if (authorIds.isNotEmpty) 'author_id.in.(${authorIds.join(',')})',
     ];
     final filterExpr = orParts.join(',');

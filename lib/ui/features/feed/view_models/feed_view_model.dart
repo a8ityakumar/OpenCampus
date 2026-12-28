@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../core/utils/app_error_mapper.dart';
+import '../../../../core/utils/search_keywords.dart';
 import '../../../../data/repositories/account_repository.dart';
 import '../../../../data/repositories/auth_repository.dart';
 import '../../../../data/repositories/feed_repository.dart';
@@ -124,42 +125,74 @@ class FeedViewModel extends ChangeNotifier {
   /// Returns `true` when the signed-in user follows [userId].
   bool isFollowing(String userId) => _followingIds.contains(userId);
 
-  /// Posts filtered by [selectedFilter], [followingOnly], [selectedCampusTag], and [searchQuery].
+  /// Posts filtered by [selectedFilter], [followingOnly], [selectedCampusTag],
+  /// and keyword-based [searchQuery]. When browsing without a search query,
+  /// posts from the viewer's own college are boosted higher in the feed.
   List<Post> get posts {
     final query = _searchQuery.trim().toLowerCase();
+    final keywords = SearchKeywords.tokenize(query);
     final source = (query.isNotEmpty &&
             _lastServerSearchQuery == query &&
             _serverSearchPosts.isNotEmpty)
         ? _mergePosts(_allPosts, _serverSearchPosts)
         : _allPosts;
 
-    return source.where((post) {
-      if (_followingOnly && !_followingIds.contains(post.authorId)) {
-        return false;
-      }
+    if (keywords.isEmpty) {
+      return source.where((post) {
+        if (_followingOnly && !_followingIds.contains(post.authorId)) {
+          return false;
+        }
+        if (_selectedFilter != null && post.mediaKind != _selectedFilter) {
+          return false;
+        }
+        if (_selectedCampusTag != null &&
+            post.author.campusTag.trim().toLowerCase() !=
+                _selectedCampusTag!.toLowerCase()) {
+          return false;
+        }
+        return true;
+      }).toList(growable: false);
+    }
+
+    final scored = <({Post post, int score})>[];
+    for (final post in source) {
+      if (_followingOnly && !_followingIds.contains(post.authorId)) continue;
       if (_selectedFilter != null && post.mediaKind != _selectedFilter) {
-        return false;
+        continue;
       }
       if (_selectedCampusTag != null &&
           post.author.campusTag.trim().toLowerCase() !=
               _selectedCampusTag!.toLowerCase()) {
-        return false;
+        continue;
       }
-      if (query.isNotEmpty) {
-        final haystack = <String>[
-          post.caption,
-          post.fileName ?? '',
-          post.author.primaryLabel,
-          post.author.username ?? '',
-          post.author.campusTag,
-        ].join(' ').toLowerCase();
-        if (!haystack.contains(query)) return false;
+      final haystack = <String>[
+        post.caption,
+        post.fileName ?? '',
+        post.author.primaryLabel,
+        post.author.username ?? '',
+        post.author.campusTag,
+      ].join(' ');
+      final score = SearchKeywords.matchScore(
+        rawQuery: query,
+        keywords: keywords,
+        haystack: haystack,
+      );
+      if (score > 0) {
+        scored.add((post: post, score: score));
       }
-      return true;
-    }).toList(growable: false);
+    }
+
+    scored.sort((a, b) {
+      if (a.score != b.score) return b.score.compareTo(a.score);
+      if (a.post.isPinned != b.post.isPinned) {
+        return a.post.isPinned ? -1 : 1;
+      }
+      return b.post.createdAt.compareTo(a.post.createdAt);
+    });
+    return scored.map((e) => e.post).toList(growable: false);
   }
 
-  static List<Post> _mergePosts(List<Post> primary, List<Post> extra) {
+  List<Post> _mergePosts(List<Post> primary, List<Post> extra) {
     final byId = <String, Post>{
       for (final p in primary) p.id: p,
       for (final p in extra) p.id: p,
@@ -412,6 +445,10 @@ class FeedViewModel extends ChangeNotifier {
         ]);
         if (epoch != _refreshEpoch || currentUserId != userId) return;
         final firstPage = results[0] as List<Post>;
+        _currentProfile = results[3] as AppProfile?;
+        if (_currentProfile != null) {
+          _accountRepository?.updateProfileSnapshot(_currentProfile!);
+        }
         _allPosts = _sortPosts(firstPage);
         _hasMorePosts = firstPage.length >= FeedRepository.defaultPageSize;
         _followingIds = results[1] as Set<String>;
@@ -423,11 +460,7 @@ class FeedViewModel extends ChangeNotifier {
           _popupShownIds.addAll(_notifications.map((n) => n.id));
           _hasSeededPopupIds = true;
         }
-        _currentProfile = results[3] as AppProfile?;
         _unreadNotificationCount = results[4] as int;
-        if (_currentProfile != null) {
-          _accountRepository?.updateProfileSnapshot(_currentProfile!);
-        }
       } else {
         final firstPage = await postsFuture;
         if (epoch != _refreshEpoch || currentUserId != userId) return;
@@ -690,12 +723,33 @@ class FeedViewModel extends ChangeNotifier {
     }
   }
 
-  static List<Post> _sortPosts(List<Post> source) {
+  static const int _sameCollegeBoostMs = 36 * 60 * 60 * 1000;
+  static const int _maxEngagementBoostMs = 12 * 60 * 60 * 1000;
+
+  double _recommendationScore(Post post, String viewerCampus) {
+    var score = post.createdAt.millisecondsSinceEpoch.toDouble();
+    final postCampus = post.author.campusTag.trim().toLowerCase();
+    if (viewerCampus.isNotEmpty &&
+        postCampus.isNotEmpty &&
+        postCampus == viewerCampus) {
+      score += _sameCollegeBoostMs;
+    }
+    final engagementMs =
+        (post.likeCount * 3600000) + (post.commentCount * 7200000);
+    score += engagementMs.clamp(0, _maxEngagementBoostMs);
+    return score;
+  }
+
+  List<Post> _sortPosts(List<Post> source) {
+    final viewerCampus = currentProfile?.campusTag.trim().toLowerCase() ?? '';
     final copy = List<Post>.from(source);
     copy.sort((a, b) {
       if (a.isPinned != b.isPinned) {
         return a.isPinned ? -1 : 1;
       }
+      final scoreCmp = _recommendationScore(b, viewerCampus)
+          .compareTo(_recommendationScore(a, viewerCampus));
+      if (scoreCmp != 0) return scoreCmp;
       return b.createdAt.compareTo(a.createdAt);
     });
     return copy;
