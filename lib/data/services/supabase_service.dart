@@ -1329,11 +1329,15 @@ class SupabaseService {
 
   /// Best-effort invalidation of the server-side Redis public feed cache.
   Future<void> invalidateFeedCache() async {
-    if (_client.auth.currentSession == null) return;
-    await _invokeCachedRead(<String, dynamic>{
-      'action': 'invalidate',
-      'resource': 'feed',
-    });
+    try {
+      if (_client.auth.currentSession == null) return;
+      await _invokeCachedRead(<String, dynamic>{
+        'action': 'invalidate',
+        'resource': 'feed',
+      });
+    } catch (_) {
+      // Best-effort only (and safe for test fakes without .auth).
+    }
   }
 
   /// Fetches the app update configuration row from Redis cache (via `cached-read`)

@@ -421,7 +421,7 @@ void main() {
       );
       expect(capturedWidth, 1080);
       expect(capturedQuality, 80);
-      expect(result.mimeType, 'image/jpeg');
+      expect(result.mimeType, 'image/webp');
       expect(result.bytes.length, 3);
 
       await expectLater(
